@@ -19,7 +19,7 @@ import {
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
 } from 'lucide-react'
 
-const ADMIN_EMAIL = 'firminopontel@gmail.com'
+const ADMIN_EMAIL = 'firminopontelessa@gmail.com'
 const BUCKET = 'book-prime-files'
 
 const navMain = [
