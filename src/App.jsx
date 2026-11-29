@@ -1439,7 +1439,7 @@ function UsersPage({ onNotice }) {
     const loadBooks = async () => {
       const { data, error: booksError } = await supabase
         .from('books')
-        .select('id, title, author, genre, status')
+        .select('id, title, author, status')
         .order('title', { ascending: true })
 
       if (!active) return
@@ -1697,7 +1697,7 @@ function UsersPage({ onNotice }) {
                             </div>
                           </div>
                         </td>
-                        <td><span className="category-pill">{book.genre || '—'}</span></td>
+                        <td><span className="category-pill">{'—'}</span></td>
                         <td><Status value={book.status === 'published' ? 'Publicado' : 'Processando'} /></td>
                         <td>
                           <div className="row-actions">
