@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   Link,
@@ -18,7 +19,8 @@ import {
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
 } from 'lucide-react'
 
-const ADMIN_EMAIL = 'firminopontelessa@gmail.com'
+const ADMIN_EMAIL = 'firminopontel@gmail.com'
+const BUCKET = 'book-prime-files'
 
 const navMain = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
@@ -320,17 +322,9 @@ function AuthScreen() {
             />
           </label>
 
-          {error && (
-            <div className="auth-error">
-              {error}
-            </div>
-          )}
+          {error && <div className="auth-error">{error}</div>}
 
-          <button
-            className="auth-button"
-            type="submit"
-            disabled={loading}
-          >
+          <button className="auth-button" type="submit" disabled={loading}>
             {loading ? 'Entrando...' : 'Entrar no painel'}
           </button>
         </form>
@@ -507,10 +501,7 @@ function AdminPanel({ onLogout, userEmail }) {
         )}
 
         <Routes>
-          <Route
-            path="/"
-            element={<Dashboard onNotice={setNotice} />}
-          />
+          <Route path="/" element={<Dashboard onNotice={setNotice} />} />
 
           <Route
             path="/livros"
@@ -525,22 +516,12 @@ function AdminPanel({ onLogout, userEmail }) {
 
           <Route
             path="/livros/novo"
-            element={
-              <BookForm
-                categories={categories}
-                onNotice={setNotice}
-              />
-            }
+            element={<BookForm categories={categories} onNotice={setNotice} />}
           />
 
           <Route
             path="/livros/editar/:id"
-            element={
-              <BookForm
-                categories={categories}
-                onNotice={setNotice}
-              />
-            }
+            element={<BookForm categories={categories} onNotice={setNotice} />}
           />
 
           <Route
@@ -559,10 +540,7 @@ function AdminPanel({ onLogout, userEmail }) {
             }
           />
 
-          <Route
-            path="*"
-            element={<ComingSoon active={active} />}
-          />
+          <Route path="*" element={<ComingSoon active={active} />} />
         </Routes>
       </main>
     </div>
@@ -744,10 +722,36 @@ function BooksPage({ query, categories, onNotice }) {
     if (error) {
       setError('Não foi possível carregar os livros: ' + error.message)
       setBooks([])
-    } else {
-      setBooks((data || []).map(mapBookFromDatabase))
+      setLoading(false)
+      return
     }
 
+    const mappedBooks = await Promise.all(
+      (data || []).map(async book => {
+        const mapped = mapBookFromDatabase(book)
+
+        if (book.cover_url) {
+          if (book.cover_url.startsWith('http')) {
+            mapped.coverDisplayUrl = book.cover_url
+          } else {
+            const { data: signedData, error: signedError } =
+              await supabase.storage
+                .from(BUCKET)
+                .createSignedUrl(book.cover_url, 3600)
+
+            if (!signedError) {
+              mapped.coverDisplayUrl = signedData?.signedUrl || ''
+            } else {
+              console.error('Erro ao gerar URL da capa:', signedError.message)
+            }
+          }
+        }
+
+        return mapped
+      })
+    )
+
+    setBooks(mappedBooks)
     setLoading(false)
   }
 
@@ -1293,7 +1297,21 @@ function BookCell({ book }) {
   return (
     <div className="book-cell">
       <div className={`book-cover ${book.color || 'cover-blue'}`}>
-        {book.initials || 'BK'}
+        {book.coverDisplayUrl ? (
+          <img
+            src={book.coverDisplayUrl}
+            alt={`Capa de ${book.title}`}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+              borderRadius: 'inherit'
+            }}
+          />
+        ) : (
+          book.initials || 'BK'
+        )}
       </div>
       <div>
         <strong>{book.title}</strong>
