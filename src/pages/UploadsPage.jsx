@@ -15,6 +15,7 @@ import {
   ChevronDown
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { storageSupabase } from '../lib/storageSupabase'
 
 const BUCKET = 'book-prime-files'
 
@@ -48,6 +49,10 @@ export default function UploadsPage({ onNotice }) {
   async function loadBooks() {
     setLoading(true)
     setError('')
+
+    if (!storageSupabase) {
+      setError('O armazenamento secundário não está configurado no painel.')
+    }
 
     const { data, error } = await supabase
       .from('books')
@@ -99,7 +104,7 @@ export default function UploadsPage({ onNotice }) {
     const uniqueName = `${crypto.randomUUID()}.${extension}`
     const path = `${folder}/${bookId}/${uniqueName}`
 
-    const { error } = await supabase.storage
+    const { error } = await storageSupabase.storage
       .from(BUCKET)
       .upload(path, file, {
         cacheControl: '3600',
@@ -190,7 +195,7 @@ export default function UploadsPage({ onNotice }) {
       onNotice?.('Upload concluído com sucesso.')
     } catch (err) {
       if (uploadedPaths.length) {
-        await supabase.storage.from(BUCKET).remove(uploadedPaths)
+        await storageSupabase.storage.from(BUCKET).remove(uploadedPaths)
       }
 
       setError('Erro no upload: ' + err.message)
