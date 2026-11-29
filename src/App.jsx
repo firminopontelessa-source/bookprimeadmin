@@ -1312,7 +1312,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
     const { data, error } = await supabase
       .from('books')
       .select('id')
-      .eq('category', category)
+      .eq('genre', category)
       .limit(1)
 
     if (error) {
