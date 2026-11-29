@@ -1,25 +1,18 @@
-# BOOK PRIME ADMIN
+# BOOK PRIME ADMIN — atualização da seção Livros
 
-Painel administrativo inicial do BOOK PRIME, construído com React + Vite.
+Atualização React + Vite com navegação por rotas:
+- `/` Dashboard
+- `/livros` catálogo
+- `/livros/novo` cadastro em página separada
+- `/livros/editar/:id` edição (para registros criados no navegador)
 
-## Desenvolvimento local
+A lista de livros cadastrados nesta etapa é salva no `localStorage` do navegador. Os livros de demonstração continuam exibidos. Ainda não há persistência multiusuário nem integração Supabase/armazenamento; isso será conectado em uma etapa posterior.
 
+Após substituir os arquivos:
 ```bash
 npm install
-npm run dev
-```
-
-## Build de produção
-
-```bash
 npm run build
 ```
-
-A saída de produção é gerada na pasta `dist`, compatível com Cloudflare Pages.
-
-## Observações
-
-- Esta versão é um protótipo funcional de interface, com navegação visual e componentes responsivos.
-- Os indicadores e atividades são dados demonstrativos.
-- Autenticação, banco de dados, gestão real de livros/usuários/VIP e integração com armazenamento serão conectados em etapas posteriores.
-- Não inclua chaves privadas, tokens ou segredos neste repositório.
+Cloudflare Pages:
+- Build command: `npm run build`
+- Build output directory: `dist`
