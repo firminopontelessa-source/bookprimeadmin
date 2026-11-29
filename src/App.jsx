@@ -171,22 +171,39 @@ function App() {
   useEffect(() => {
     let active = true
 
+    const isAuthorized = (currentSession) => {
+      const email = currentSession?.user?.email?.trim().toLowerCase()
+      return email === ADMIN_EMAIL
+    }
+
     const checkSession = async () => {
-      const { data, error } = await supabase.auth.getSession()
+      try {
+        const { data, error } = await supabase.auth.getSession()
 
-      if (!active) return
+        if (!active) return
 
-      const currentSession = error ? null : data?.session
-      const email = currentSession?.user?.email?.toLowerCase()
+        if (error) {
+          console.error('Erro ao verificar sessão:', error.message)
+          setSession(null)
+          return
+        }
 
-      if (currentSession && email !== ADMIN_EMAIL) {
-        await supabase.auth.signOut()
+        const currentSession = data?.session || null
+
+        if (currentSession && !isAuthorized(currentSession)) {
+          setSession(null)
+
+          Promise.resolve().then(() => supabase.auth.signOut())
+        } else {
+          setSession(currentSession)
+        }
+      } catch (error) {
+        console.error('Erro ao verificar autenticação:', error)
+
         if (active) setSession(null)
-      } else {
-        setSession(currentSession)
+      } finally {
+        if (active) setCheckingSession(false)
       }
-
-      if (active) setCheckingSession(false)
     }
 
     checkSession()
@@ -194,13 +211,13 @@ function App() {
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      const email = nextSession?.user?.email?.toLowerCase()
+      if (!active) return
 
-      if (nextSession && email !== ADMIN_EMAIL) {
+      if (nextSession && !isAuthorized(nextSession)) {
         setSession(null)
 
         if (event !== 'SIGNED_OUT') {
-          supabase.auth.signOut()
+          Promise.resolve().then(() => supabase.auth.signOut())
         }
       } else {
         setSession(nextSession)
@@ -234,7 +251,11 @@ function App() {
     <AdminPanel
       userEmail={session.user.email}
       onLogout={async () => {
-        await supabase.auth.signOut()
+        const { error } = await supabase.auth.signOut()
+
+        if (error) {
+          console.error('Erro ao sair:', error.message)
+        }
       }}
     />
   )
