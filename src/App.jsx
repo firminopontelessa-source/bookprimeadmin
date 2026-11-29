@@ -1,12 +1,16 @@
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { supabase } from './lib/supabase'
+
 import {
   LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
   Settings, Search, Bell, ChevronDown, Plus, ArrowUpRight,
   MoreHorizontal, Eye, Activity, Menu, X, Sparkles, ShieldCheck, Filter,
-  ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2, CheckCircle2
+  ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
 } from 'lucide-react'
+
+const ADMIN_EMAIL = 'firminopontelessa@gmail.com'
 
 const navMain = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
@@ -64,7 +68,197 @@ function readCategories() {
   }
 }
 
+// ======================================================
+// APLICAÇÃO PRINCIPAL E AUTENTICAÇÃO
+// ======================================================
+
 function App() {
+  const [session, setSession] = useState(null)
+  const [checkingSession, setCheckingSession] = useState(true)
+
+  useEffect(() => {
+    let active = true
+
+    const checkSession = async () => {
+      const { data, error } = await supabase.auth.getSession()
+
+      if (!active) return
+
+      const currentSession = error ? null : data?.session
+      const email = currentSession?.user?.email?.toLowerCase()
+
+      if (currentSession && email !== ADMIN_EMAIL) {
+        await supabase.auth.signOut()
+        if (active) setSession(null)
+      } else {
+        setSession(currentSession)
+      }
+
+      if (active) setCheckingSession(false)
+    }
+
+    checkSession()
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      const email = nextSession?.user?.email?.toLowerCase()
+
+      if (nextSession && email !== ADMIN_EMAIL) {
+        setSession(null)
+
+        if (event !== 'SIGNED_OUT') {
+          supabase.auth.signOut()
+        }
+      } else {
+        setSession(nextSession)
+      }
+
+      setCheckingSession(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  if (checkingSession) {
+    return (
+      <div className="auth-loading">
+        <div className="auth-logo">
+          <BookOpen size={27} />
+        </div>
+        <p>Verificando acesso...</p>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return <AuthScreen />
+  }
+
+  return (
+    <AdminPanel
+      userEmail={session.user.email}
+      onLogout={async () => {
+        await supabase.auth.signOut()
+      }}
+    />
+  )
+}
+
+// ======================================================
+// TELA DE LOGIN
+// ======================================================
+
+function AuthScreen() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    if (email.trim().toLowerCase() !== ADMIN_EMAIL) {
+      setError('Este e-mail não tem autorização para acessar o painel.')
+      return
+    }
+
+    if (!password) {
+      setError('Informe sua senha.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const { error: loginError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      })
+
+      if (loginError) {
+        setError('Não foi possível entrar. Confira seu e-mail e sua senha.')
+      }
+    } catch {
+      setError('Ocorreu um erro ao conectar. Tente novamente.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-logo">
+          <BookOpen size={27} />
+        </div>
+
+        <div className="auth-brand">BOOK <span>PRIME</span></div>
+        <div className="auth-caption">PAINEL ADMINISTRATIVO</div>
+
+        <div className="auth-heading">
+          <h1>Bem-vindo de volta</h1>
+          <p>Entre com suas credenciais administrativas.</p>
+        </div>
+
+        <form onSubmit={submit}>
+          <label className="auth-field">
+            <span>E-mail</span>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="Seu e-mail administrativo"
+              autoComplete="username"
+              required
+            />
+          </label>
+
+          <label className="auth-field">
+            <span>Senha</span>
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="Sua senha"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+
+          {error && (
+            <div className="auth-error">
+              {error}
+            </div>
+          )}
+
+          <button
+            className="auth-button"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? 'Entrando...' : 'Entrar no painel'}
+          </button>
+        </form>
+
+        <div className="auth-footer">
+          <ShieldCheck size={15} />
+          Acesso restrito ao administrador
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ======================================================
+// PAINEL ADMINISTRATIVO
+// ======================================================
+
+function AdminPanel({ onLogout, userEmail }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
@@ -143,9 +337,15 @@ function App() {
             <div className="avatar">AD</div>
             <div>
               <strong>Administrador</strong>
-              <small>Conta principal</small>
+              <small>{userEmail}</small>
             </div>
-            <MoreHorizontal size={18} />
+            <button
+              className="profile-logout"
+              onClick={onLogout}
+              title="Sair da conta"
+            >
+              <MoreHorizontal size={18} />
+            </button>
           </div>
         </div>
       </aside>
@@ -178,10 +378,14 @@ function App() {
               <Bell size={18} /><i />
             </button>
 
-            <div className="top-admin">
+            <button
+              className="top-admin"
+              onClick={onLogout}
+              title={`Sair da conta ${userEmail}`}
+            >
               <div className="avatar">AD</div>
               <ChevronDown size={15} />
-            </div>
+            </button>
           </div>
         </header>
 
@@ -233,6 +437,10 @@ function App() {
     </div>
   )
 }
+
+// ======================================================
+// DASHBOARD
+// ======================================================
 
 function Dashboard({ onNotice }) {
   return (
@@ -370,6 +578,10 @@ function Dashboard({ onNotice }) {
   )
 }
 
+// ======================================================
+// LIVROS
+// ======================================================
+
 function BooksPage({ query, categories, onNotice }) {
   const [status, setStatus] = useState('Todos')
   const [category, setCategory] = useState('Todas')
@@ -472,6 +684,10 @@ function BooksPage({ query, categories, onNotice }) {
     </div>
   )
 }
+
+// ======================================================
+// CADASTRO E EDIÇÃO DE LIVROS
+// ======================================================
 
 function BookForm({ categories, onNotice }) {
   const navigate = useNavigate()
@@ -606,6 +822,10 @@ function BookForm({ categories, onNotice }) {
     </div>
   )
 }
+
+// ======================================================
+// CATEGORIAS
+// ======================================================
 
 function CategoriesPage({ categories, onSave, onNotice }) {
   const [name, setName] = useState('')
@@ -772,6 +992,10 @@ function CategoriesPage({ categories, onSave, onNotice }) {
   )
 }
 
+// ======================================================
+// PÁGINAS AINDA EM DESENVOLVIMENTO
+// ======================================================
+
 function ComingSoon({ active }) {
   return (
     <div className="content">
@@ -792,6 +1016,10 @@ function ComingSoon({ active }) {
     </div>
   )
 }
+
+// ======================================================
+// COMPONENTES VISUAIS
+// ======================================================
 
 function BookCell({ book }) {
   return (
