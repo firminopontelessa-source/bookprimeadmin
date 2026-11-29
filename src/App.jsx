@@ -18,7 +18,7 @@ import {
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
 } from 'lucide-react'
 
-const ADMIN_EMAIL = 'firminopontel@gmail.com'
+const ADMIN_EMAIL = 'firminopontelessa@gmail.com'
 
 const navMain = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
