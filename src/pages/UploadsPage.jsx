@@ -50,12 +50,6 @@ export default function UploadsPage({ onNotice }) {
     setLoading(true)
     setError('')
 
-    if (!storageSupabase) {
-      setError('O armazenamento secundário não está configurado no painel.')
-      setLoading(false)
-      return
-    }
-
     const { data, error } = await supabase
       .from('books')
       .select('id, title, author, cover_url, file_url')
@@ -132,6 +126,10 @@ export default function UploadsPage({ onNotice }) {
     const updates = {}
 
     try {
+      if (!storageSupabase) {
+        throw new Error('O armazenamento secundário ainda não está configurado no painel.')
+      }
+
       const selectedBook = books.find(book => book.id === bookId)
 
       if (!selectedBook) {
