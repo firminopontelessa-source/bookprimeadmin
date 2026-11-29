@@ -8,3 +8,4 @@ export const supabase = createClient(
   supabaseUrl,
   supabaseKey
 )
+// Conexao com Supabase
