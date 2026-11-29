@@ -561,6 +561,8 @@ function AdminPanel({ onLogout, userEmail }) {
             }
           />
 
+          <Route path="/usuarios" element={<UsersPage onNotice={setNotice} />} />
+
           <Route path="*" element={<ComingSoon active={active} />} />
         </Routes>
       </main>
@@ -1409,6 +1411,312 @@ function CategoriesPage({ categories, onSave, onNotice }) {
           )}
         </div>
       </section>
+
+      <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
+}
+
+// ======================================================
+// USUÁRIOS — ACESSO À BIBLIOTECA
+// ======================================================
+
+function UsersPage({ onNotice }) {
+  const [email, setEmail] = useState('')
+  const [reader, setReader] = useState(null)
+  const [books, setBooks] = useState([])
+  const [libraryIds, setLibraryIds] = useState([])
+  const [selectedBookId, setSelectedBookId] = useState('')
+  const [loadingBooks, setLoadingBooks] = useState(true)
+  const [searching, setSearching] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    const loadBooks = async () => {
+      const { data, error: booksError } = await supabase
+        .from('books')
+        .select('id, title, author, genre, status')
+        .order('title', { ascending: true })
+
+      if (!active) return
+
+      if (booksError) {
+        setError('Não foi possível carregar o catálogo: ' + booksError.message)
+      } else {
+        setBooks(data || [])
+      }
+
+      setLoadingBooks(false)
+    }
+
+    loadBooks()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const searchReader = async (event) => {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    setReader(null)
+    setLibraryIds([])
+    setSelectedBookId('')
+
+    const cleanEmail = email.trim().toLowerCase()
+
+    if (!cleanEmail) {
+      setError('Informe o e-mail do leitor.')
+      return
+    }
+
+    setSearching(true)
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, created_at')
+      .ilike('email', cleanEmail)
+      .maybeSingle()
+
+    if (profileError) {
+      setError('Não foi possível localizar o leitor: ' + profileError.message)
+      setSearching(false)
+      return
+    }
+
+    if (!profile) {
+      setMessage('Nenhum leitor encontrado com esse e-mail.')
+      setSearching(false)
+      return
+    }
+
+    const { data: library, error: libraryError } = await supabase
+      .from('user_library')
+      .select('book_id')
+      .eq('user_id', profile.id)
+
+    if (libraryError) {
+      setError('Leitor localizado, mas não foi possível carregar a biblioteca: ' + libraryError.message)
+      setSearching(false)
+      return
+    }
+
+    setReader(profile)
+    setLibraryIds((library || []).map(item => item.book_id))
+    setSearching(false)
+  }
+
+  const grantBook = async (event) => {
+    event.preventDefault()
+    if (!reader || !selectedBookId) return
+
+    if (libraryIds.includes(selectedBookId)) {
+      setMessage('Este livro já está na biblioteca do leitor.')
+      return
+    }
+
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    const { error: insertError } = await supabase
+      .from('user_library')
+      .insert({
+        user_id: reader.id,
+        book_id: selectedBookId
+      })
+
+    if (insertError) {
+      if (insertError.code === '23505') {
+        setLibraryIds(previous => [...previous, selectedBookId])
+        setMessage('Este livro já estava liberado para o leitor.')
+      } else {
+        setError('Não foi possível liberar o livro: ' + insertError.message)
+      }
+    } else {
+      setLibraryIds(previous => [...previous, selectedBookId])
+      setMessage('Livro liberado na biblioteca do leitor com sucesso.')
+      setSelectedBookId('')
+    }
+
+    setSaving(false)
+  }
+
+  const revokeBook = async (book) => {
+    if (!reader) return
+    if (!window.confirm(`Remover "${book.title}" da biblioteca deste leitor?`)) return
+
+    setError('')
+    setMessage('')
+
+    const { error: deleteError } = await supabase
+      .from('user_library')
+      .delete()
+      .eq('user_id', reader.id)
+      .eq('book_id', book.id)
+
+    if (deleteError) {
+      setError('Não foi possível remover o acesso: ' + deleteError.message)
+      return
+    }
+
+    setLibraryIds(previous => previous.filter(id => id !== book.id))
+    setMessage('Acesso ao livro removido da biblioteca do leitor.')
+  }
+
+  const assignedBooks = books.filter(book => libraryIds.includes(book.id))
+  const availableBooks = books.filter(book =>
+    book.status === 'published' && !libraryIds.includes(book.id)
+  )
+
+  return (
+    <div className="content reader-management">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Users size={14} /> GESTÃO DE LEITORES</div>
+          <h1>Gerenciar usuários</h1>
+          <p>Localize um leitor pelo e-mail e controle os livros disponíveis na biblioteca dele.</p>
+        </div>
+      </div>
+
+      <section className="panel reader-search-panel">
+        <div className="form-section-title">
+          <div className="form-section-icon"><Search size={17} /></div>
+          <div>
+            <h2>Localizar leitor</h2>
+            <p>Digite o e-mail usado no cadastro do BOOK PRIME.</p>
+          </div>
+        </div>
+
+        <form className="reader-search-form" onSubmit={searchReader}>
+          <label className="field">
+            <span>E-mail do leitor</span>
+            <input
+              type="email"
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+              placeholder="leitor@exemplo.com"
+              autoComplete="off"
+              required
+            />
+          </label>
+          <button className="primary-button" type="submit" disabled={searching}>
+            <Search size={16} />
+            {searching ? 'Buscando...' : 'Buscar leitor'}
+          </button>
+        </form>
+
+        {error && <div className="reader-feedback reader-feedback-error">{error}</div>}
+        {message && <div className="reader-feedback">{message}</div>}
+      </section>
+
+      {reader && (
+        <>
+          <section className="panel reader-profile-panel">
+            <div className="reader-profile-avatar"><Users size={20} /></div>
+            <div className="reader-profile-info">
+              <span className="reader-overline">LEITOR ENCONTRADO</span>
+              <h2>{reader.full_name || 'Nome não informado'}</h2>
+              <p>{reader.email}</p>
+            </div>
+            <div className="reader-library-count">
+              <strong>{libraryIds.length}</strong>
+              <span>livro(s) liberado(s)</span>
+            </div>
+          </section>
+
+          <section className="panel reader-grant-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Liberar livro</h2>
+                <p>Escolha um título publicado para adicionar à biblioteca deste leitor.</p>
+              </div>
+              <div className="form-section-icon"><BookOpen size={17} /></div>
+            </div>
+
+            <form className="reader-grant-form" onSubmit={grantBook}>
+              <label className="field">
+                <span>Livro disponível</span>
+                <select
+                  value={selectedBookId}
+                  onChange={event => setSelectedBookId(event.target.value)}
+                  disabled={loadingBooks || availableBooks.length === 0}
+                >
+                  <option value="">
+                    {loadingBooks ? 'Carregando catálogo...' : availableBooks.length ? 'Selecione um livro' : 'Nenhum livro disponível para liberar'}
+                  </option>
+                  {availableBooks.map(book => (
+                    <option key={book.id} value={book.id}>
+                      {book.title} — {book.author}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="primary-button" type="submit" disabled={!selectedBookId || saving}>
+                <Plus size={16} />
+                {saving ? 'Liberando...' : 'Liberar acesso'}
+              </button>
+            </form>
+          </section>
+
+          <section className="panel library-panel reader-library-panel">
+            <div className="library-toolbar">
+              <div>
+                <h2>Biblioteca deste leitor</h2>
+                <p>{assignedBooks.length} livro(s) com acesso concedido</p>
+              </div>
+            </div>
+
+            <div className="table-wrap">
+              {loadingBooks ? (
+                <div className="empty-state">Carregando livros...</div>
+              ) : assignedBooks.length ? (
+                <table className="library-table">
+                  <thead>
+                    <tr>
+                      <th>LIVRO</th>
+                      <th>CATEGORIA</th>
+                      <th>STATUS</th>
+                      <th>AÇÕES</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {assignedBooks.map(book => (
+                      <tr key={book.id}>
+                        <td>
+                          <div className="book-cell">
+                            <div className="book-cover cover-blue">{book.title.split(' ').slice(0, 2).map(word => word[0]).join('').toUpperCase()}</div>
+                            <div>
+                              <strong>{book.title}</strong>
+                              <small>{book.author}</small>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span className="category-pill">{book.genre || '—'}</span></td>
+                        <td><Status value={book.status === 'published' ? 'Publicado' : 'Processando'} /></td>
+                        <td>
+                          <div className="row-actions">
+                            <button title="Remover acesso" onClick={() => revokeBook(book)}>
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="empty-state">Este leitor ainda não possui livros liberados.</div>
+              )}
+            </div>
+          </section>
+        </>
+      )}
 
       <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
     </div>
