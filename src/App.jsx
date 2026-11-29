@@ -125,8 +125,8 @@ function mapBookFromDatabase(book) {
     id: book.id,
     title: book.title,
     author: book.author,
-    category: book.category || '',
-    description: book.description || '',
+    category: book.genre || '',
+    description: book.synopsis || '',
     status: book.status === 'published' ? 'Publicado' : 'Processando',
     cover_url: book.cover_url,
     file_url: book.file_url,
@@ -145,8 +145,8 @@ function mapBookToDatabase(book) {
   return {
     title: book.title.trim(),
     author: book.author.trim(),
-    category: book.category,
-    description: book.description.trim(),
+    genre: book.category,
+    synopsis: book.description.trim(),
     status: book.status === 'Publicado' ? 'published' : 'processing'
   }
 }
@@ -1089,9 +1089,9 @@ function BookForm({ categories, onNotice }) {
       setForm({
         title: data.title || '',
         author: data.author || '',
-        category: data.category || '',
+        category: data.genre || '',
         status: data.status === 'published' ? 'Publicado' : 'Processando',
-        description: data.description || ''
+        description: data.synopsis || ''
       })
 
       setLoading(false)
@@ -1128,6 +1128,17 @@ function BookForm({ categories, onNotice }) {
 
     try {
       const bookData = mapBookToDatabase(form)
+
+      // Relaciona a categoria quando ela já existe no catálogo compartilhado.
+      const { data: categoryData, error: categoryError } = await supabase
+        .from('categories')
+        .select('id')
+        .eq('name', form.category)
+        .maybeSingle()
+
+      if (categoryError) throw categoryError
+      bookData.category_id = categoryData?.id || null
+
       let result
 
       if (editing) {
