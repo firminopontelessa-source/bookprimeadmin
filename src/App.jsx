@@ -1,8 +1,9 @@
+
 import React, { useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
-  Settings, Search, Bell, ChevronDown, Plus, ArrowUpRight, ArrowDownRight,
+  Settings, Search, Bell, ChevronDown, Plus, ArrowUpRight,
   MoreHorizontal, Eye, Activity, Menu, X, Sparkles, ShieldCheck, Filter,
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2, CheckCircle2
 } from 'lucide-react'
@@ -15,16 +16,29 @@ const navMain = [
   { label: 'Usuários', icon: Users, to: '/usuarios' },
   { label: 'Gerenciar VIP', icon: Crown, to: '/vip', vip: true },
 ]
+
 const navSystem = [
   { label: 'Armazenamento', icon: HardDrive, to: '/armazenamento' },
   { label: 'Configurações', icon: Settings, to: '/configuracoes' },
 ]
+
+const initialCategories = [
+  'Estratégia',
+  'Filosofia',
+  'Literatura',
+  'História',
+  'Desenvolvimento pessoal',
+  'Ciência',
+  'Biografia',
+]
+
 const initialBooks = [
   { id: '1', title: 'A Arte da Guerra', author: 'Sun Tzu', category: 'Estratégia', status: 'Publicado', reads: '2.481', color: 'cover-blue', initials: 'AG' },
   { id: '2', title: 'O Príncipe', author: 'Nicolau Maquiavel', category: 'Filosofia', status: 'Publicado', reads: '1.936', color: 'cover-violet', initials: 'OP' },
   { id: '3', title: 'Dom Casmurro', author: 'Machado de Assis', category: 'Literatura', status: 'Publicado', reads: '1.204', color: 'cover-copper', initials: 'DC' },
   { id: '4', title: 'Meditações', author: 'Marco Aurélio', category: 'Filosofia', status: 'Processando', reads: '—', color: 'cover-green', initials: 'ME' },
 ]
+
 const activity = [
   { icon: BookOpen, title: 'Novo livro adicionado', detail: 'A Arte da Guerra · há 12 min', tone: 'blue' },
   { icon: Crown, title: 'Acesso VIP ativado', detail: 'contato@exemplo.com · há 38 min', tone: 'gold' },
@@ -36,109 +50,338 @@ function readBooks() {
   try {
     const saved = localStorage.getItem('book-prime-admin-books')
     return saved ? [...JSON.parse(saved), ...initialBooks] : initialBooks
-  } catch { return initialBooks }
+  } catch {
+    return initialBooks
+  }
+}
+
+function readCategories() {
+  try {
+    const saved = localStorage.getItem('book-prime-admin-categories')
+    return saved ? JSON.parse(saved) : initialCategories
+  } catch {
+    return initialCategories
+  }
 }
 
 function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
+  const [categories, setCategories] = useState(readCategories)
+
   const location = useLocation()
+
   const active = navMain.concat(navSystem).find(item => item.to === location.pathname)?.label
     || (location.pathname.startsWith('/livros/') ? 'Livros' : 'Dashboard')
 
+  const saveCategories = (next) => {
+    setCategories(next)
+    localStorage.setItem('book-prime-admin-categories', JSON.stringify(next))
+  }
+
   const nav = (items) => items.map(({ label, icon: Icon, to, vip }) => (
-    <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-      onClick={() => setMobileOpen(false)}>
-      <Icon size={18} strokeWidth={1.8} /><span>{label}</span>{vip && <span className="vip-dot" />}
+    <NavLink
+      key={label}
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+      onClick={() => setMobileOpen(false)}
+    >
+      <Icon size={18} strokeWidth={1.8} />
+      <span>{label}</span>
+      {vip && <span className="vip-dot" />}
     </NavLink>
   ))
 
-  return <div className="app-shell">
-    {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Fechar menu" />}
-    <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
-      <div className="brand">
-        <div className="brand-mark"><BookOpen size={21} /></div>
-        <div><div className="brand-name">BOOK <span>PRIME</span></div><div className="brand-caption">ADMINISTRAÇÃO</div></div>
-        <button className="close-menu" onClick={() => setMobileOpen(false)}><X size={19} /></button>
-      </div>
-      <div className="workspace"><div className="workspace-icon"><ShieldCheck size={17} /></div><div><strong>Painel principal</strong><small>Ambiente administrativo</small></div><ChevronDown size={15} /></div>
-      <div className="nav-label">MENU PRINCIPAL</div><nav>{nav(navMain)}</nav>
-      <div className="nav-label system-label">SISTEMA</div><nav>{nav(navSystem)}</nav>
-      <div className="sidebar-bottom">
-        <div className="storage-mini-head"><span>Armazenamento</span><span>68%</span></div>
-        <div className="progress"><i /></div><small>6,8 GB de 10 GB utilizados</small>
-        <div className="admin-profile"><div className="avatar">AD</div><div><strong>Administrador</strong><small>Conta principal</small></div><MoreHorizontal size={18} /></div>
-      </div>
-    </aside>
+  return (
+    <div className="app-shell">
+      {mobileOpen && (
+        <button
+          className="mobile-scrim"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Fechar menu"
+        />
+      )}
 
-    <main className="main-area">
-      <header className="topbar">
-        <div className="topbar-left"><button className="menu-toggle" onClick={() => setMobileOpen(true)}><Menu size={21} /></button>
-          <div className="breadcrumb">BOOK PRIME <span>/</span> <strong>{active}</strong></div></div>
-        <div className="topbar-actions">
-          <label className="search-box"><Search size={17} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar no painel..." /></label>
-          <button className="icon-button notification" onClick={() => setNotice('Você está em dia. Não há novas notificações.')}><Bell size={18} /><i /></button>
-          <div className="top-admin"><div className="avatar">AD</div><ChevronDown size={15} /></div>
+      <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark"><BookOpen size={21} /></div>
+          <div>
+            <div className="brand-name">BOOK <span>PRIME</span></div>
+            <div className="brand-caption">ADMINISTRAÇÃO</div>
+          </div>
+          <button className="close-menu" onClick={() => setMobileOpen(false)}>
+            <X size={19} />
+          </button>
         </div>
-      </header>
-      {notice && <div className="global-notice"><span>{notice}</span><button onClick={() => setNotice('')}><X size={15} /></button></div>}
-      <Routes>
-        <Route path="/" element={<Dashboard onNotice={setNotice} />} />
-        <Route path="/livros" element={<BooksPage query={query} onNotice={setNotice} />} />
-        <Route path="/livros/novo" element={<BookForm onNotice={setNotice} />} />
-        <Route path="/livros/editar/:id" element={<BookForm onNotice={setNotice} />} />
-        <Route path="*" element={<ComingSoon active={active} />} />
-      </Routes>
-    </main>
-  </div>
+
+        <div className="workspace">
+          <div className="workspace-icon"><ShieldCheck size={17} /></div>
+          <div>
+            <strong>Painel principal</strong>
+            <small>Ambiente administrativo</small>
+          </div>
+          <ChevronDown size={15} />
+        </div>
+
+        <div className="nav-label">MENU PRINCIPAL</div>
+        <nav>{nav(navMain)}</nav>
+
+        <div className="nav-label system-label">SISTEMA</div>
+        <nav>{nav(navSystem)}</nav>
+
+        <div className="sidebar-bottom">
+          <div className="storage-mini-head">
+            <span>Armazenamento</span>
+            <span>68%</span>
+          </div>
+          <div className="progress"><i /></div>
+          <small>6,8 GB de 10 GB utilizados</small>
+
+          <div className="admin-profile">
+            <div className="avatar">AD</div>
+            <div>
+              <strong>Administrador</strong>
+              <small>Conta principal</small>
+            </div>
+            <MoreHorizontal size={18} />
+          </div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button className="menu-toggle" onClick={() => setMobileOpen(true)}>
+              <Menu size={21} />
+            </button>
+            <div className="breadcrumb">
+              BOOK PRIME <span>/</span> <strong>{active}</strong>
+            </div>
+          </div>
+
+          <div className="topbar-actions">
+            <label className="search-box">
+              <Search size={17} />
+              <input
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Buscar no painel..."
+              />
+            </label>
+
+            <button
+              className="icon-button notification"
+              onClick={() => setNotice('Você está em dia. Não há novas notificações.')}
+            >
+              <Bell size={18} /><i />
+            </button>
+
+            <div className="top-admin">
+              <div className="avatar">AD</div>
+              <ChevronDown size={15} />
+            </div>
+          </div>
+        </header>
+
+        {notice && (
+          <div className="global-notice">
+            <span>{notice}</span>
+            <button onClick={() => setNotice('')}><X size={15} /></button>
+          </div>
+        )}
+
+        <Routes>
+          <Route path="/" element={<Dashboard onNotice={setNotice} />} />
+
+          <Route
+            path="/livros"
+            element={
+              <BooksPage
+                query={query}
+                categories={categories}
+                onNotice={setNotice}
+              />
+            }
+          />
+
+          <Route
+            path="/livros/novo"
+            element={<BookForm categories={categories} onNotice={setNotice} />}
+          />
+
+          <Route
+            path="/livros/editar/:id"
+            element={<BookForm categories={categories} onNotice={setNotice} />}
+          />
+
+          <Route
+            path="/categorias"
+            element={
+              <CategoriesPage
+                categories={categories}
+                onSave={saveCategories}
+                onNotice={setNotice}
+              />
+            }
+          />
+
+          <Route path="*" element={<ComingSoon active={active} />} />
+        </Routes>
+      </main>
+    </div>
+  )
 }
 
 function Dashboard({ onNotice }) {
-  return <div className="content">
-    <div className="welcome-row"><div><div className="eyebrow"><Sparkles size={14} /> VISÃO GERAL</div><h1>Bem-vindo de volta.</h1><p>Acompanhe e gerencie sua biblioteca em um só lugar.</p></div>
-      <Link className="primary-button" to="/livros/novo"><Plus size={17} /> Adicionar livro</Link></div>
-    <section className="stats-grid">
-      <Stat icon={BookOpen} label="Total de livros" value="1.284" change="+12,8%" detail="em relação ao mês passado" />
-      <Stat icon={Users} label="Usuários cadastrados" value="8.492" change="+8,2%" detail="em relação ao mês passado" />
-      <Stat icon={Crown} label="Membros VIP" value="1.036" change="+5,4%" detail="em relação ao mês passado" />
-      <Stat icon={Eye} label="Leituras realizadas" value="24.8k" change="+18,6%" detail="em relação ao mês passado" />
-    </section>
-    <section className="middle-grid">
-      <div className="panel analytics-panel">
-        <div className="panel-heading"><div><h2>Visão de crescimento</h2><p>Atividade da biblioteca ao longo do tempo</p></div><select defaultValue="Últimos 7 dias"><option>Últimos 7 dias</option><option>Últimos 30 dias</option><option>Últimos 12 meses</option></select></div>
-        <div className="chart-legend"><span><i className="legend-blue" /> Leituras</span><span><i className="legend-purple" /> Novos usuários</span></div>
-        <div className="chart"><div className="y-labels"><span>5k</span><span>4k</span><span>3k</span><span>2k</span><span>1k</span><span>0</span></div>
-          <div className="chart-plot">{[0,1,2,3,4,5].map(n => <div className="grid-line" key={n} />)}
-            <svg viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico de crescimento"><defs><linearGradient id="areaBlue" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2685ff" stopOpacity=".25"/><stop offset="100%" stopColor="#2685ff" stopOpacity="0"/></linearGradient></defs><path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20 L700 210 L0 210Z" fill="url(#areaBlue)"/><path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20" fill="none" stroke="#368cff" strokeWidth="3" vectorEffect="non-scaling-stroke"/><path d="M0 188 C55 181 70 190 100 174 S165 181 200 160 S265 170 300 151 S365 165 400 139 S465 151 500 130 S565 142 600 116 S660 125 700 105" fill="none" stroke="#9b83ff" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke"/></svg>
-            <div className="x-labels"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
-          </div></div>
+  return (
+    <div className="content">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Sparkles size={14} /> VISÃO GERAL</div>
+          <h1>Bem-vindo de volta.</h1>
+          <p>Acompanhe e gerencie sua biblioteca em um só lugar.</p>
+        </div>
+        <Link className="primary-button" to="/livros/novo">
+          <Plus size={17} /> Adicionar livro
+        </Link>
       </div>
-      <div className="panel activity-panel"><div className="panel-heading"><div><h2>Atividade recente</h2><p>Últimas movimentações</p></div><button className="more-button" onClick={() => onNotice('Exibindo as atividades mais recentes.')}><MoreHorizontal size={20}/></button></div>
-        <div className="activity-list">{activity.map((item,i) => {const Icon=item.icon;return <div className="activity-item" key={i}><div className={`activity-icon ${item.tone}`}><Icon size={16}/></div><div><strong>{item.title}</strong><small>{item.detail}</small></div></div>})}</div>
-        <button className="text-link" onClick={() => onNotice('O histórico completo estará disponível em breve.')}>Ver todas as atividades <ArrowUpRight size={14}/></button>
-      </div>
-    </section>
-    <section className="bottom-grid">
-      <div className="panel books-panel"><div className="panel-heading"><div><h2>Livros recentes</h2><p>Gerencie os títulos da sua biblioteca</p></div><Link className="outline-button" to="/livros">Ver biblioteca <ArrowUpRight size={14}/></Link></div>
-        <div className="table-wrap"><table><thead><tr><th>TÍTULO</th><th>CATEGORIA</th><th>STATUS</th><th>LEITURAS</th></tr></thead><tbody>{initialBooks.slice(0,3).map(book=><tr key={book.id}><td><BookCell book={book}/></td><td><span className="category-pill">{book.category}</span></td><td><Status value={book.status}/></td><td className="reads">{book.reads}</td></tr>)}</tbody></table></div>
-      </div>
-      <StoragePanel />
-    </section>
-    <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
-  </div>
+
+      <section className="stats-grid">
+        <Stat icon={BookOpen} label="Total de livros" value="1.284" change="+12,8%" detail="em relação ao mês passado" />
+        <Stat icon={Users} label="Usuários cadastrados" value="8.492" change="+8,2%" detail="em relação ao mês passado" />
+        <Stat icon={Crown} label="Membros VIP" value="1.036" change="+5,4%" detail="em relação ao mês passado" />
+        <Stat icon={Eye} label="Leituras realizadas" value="24.8k" change="+18,6%" detail="em relação ao mês passado" />
+      </section>
+
+      <section className="middle-grid">
+        <div className="panel analytics-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Visão de crescimento</h2>
+              <p>Atividade da biblioteca ao longo do tempo</p>
+            </div>
+            <select defaultValue="Últimos 7 dias">
+              <option>Últimos 7 dias</option>
+              <option>Últimos 30 dias</option>
+              <option>Últimos 12 meses</option>
+            </select>
+          </div>
+
+          <div className="chart-legend">
+            <span><i className="legend-blue" /> Leituras</span>
+            <span><i className="legend-purple" /> Novos usuários</span>
+          </div>
+
+          <div className="chart">
+            <div className="y-labels">
+              <span>5k</span><span>4k</span><span>3k</span>
+              <span>2k</span><span>1k</span><span>0</span>
+            </div>
+            <div className="chart-plot">
+              {[0, 1, 2, 3, 4, 5].map(n => <div className="grid-line" key={n} />)}
+              <svg viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico de crescimento">
+                <defs>
+                  <linearGradient id="areaBlue" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="#2685ff" stopOpacity=".25" />
+                    <stop offset="100%" stopColor="#2685ff" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20 L700 210 L0 210Z" fill="url(#areaBlue)" />
+                <path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20" fill="none" stroke="#368cff" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+                <path d="M0 188 C55 181 70 190 100 174 S165 181 200 160 S265 170 300 151 S365 165 400 139 S465 151 500 130 S565 142 600 116 S660 125 700 105" fill="none" stroke="#9b83ff" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+              </svg>
+              <div className="x-labels">
+                <span>Seg</span><span>Ter</span><span>Qua</span>
+                <span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="panel activity-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Atividade recente</h2>
+              <p>Últimas movimentações</p>
+            </div>
+            <button className="more-button" onClick={() => onNotice('Exibindo as atividades mais recentes.')}>
+              <MoreHorizontal size={20} />
+            </button>
+          </div>
+
+          <div className="activity-list">
+            {activity.map((item, i) => {
+              const Icon = item.icon
+              return (
+                <div className="activity-item" key={i}>
+                  <div className={`activity-icon ${item.tone}`}><Icon size={16} /></div>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <small>{item.detail}</small>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <button className="text-link" onClick={() => onNotice('O histórico completo estará disponível em breve.')}>
+            Ver todas as atividades <ArrowUpRight size={14} />
+          </button>
+        </div>
+      </section>
+
+      <section className="bottom-grid">
+        <div className="panel books-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Livros recentes</h2>
+              <p>Gerencie os títulos da sua biblioteca</p>
+            </div>
+            <Link className="outline-button" to="/livros">
+              Ver biblioteca <ArrowUpRight size={14} />
+            </Link>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>TÍTULO</th><th>CATEGORIA</th><th>STATUS</th><th>LEITURAS</th></tr>
+              </thead>
+              <tbody>
+                {initialBooks.slice(0, 3).map(book => (
+                  <tr key={book.id}>
+                    <td><BookCell book={book} /></td>
+                    <td><span className="category-pill">{book.category}</span></td>
+                    <td><Status value={book.status} /></td>
+                    <td className="reads">{book.reads}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <StoragePanel />
+      </section>
+
+      <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
 }
 
-function BooksPage({ query, onNotice }) {
+function BooksPage({ query, categories, onNotice }) {
   const [status, setStatus] = useState('Todos')
   const [category, setCategory] = useState('Todas')
   const [books, setBooks] = useState(readBooks)
   const navigate = useNavigate()
+
   const filtered = useMemo(() => books.filter(b =>
     `${b.title} ${b.author}`.toLowerCase().includes(query.toLowerCase()) &&
     (status === 'Todos' || b.status === status) &&
     (category === 'Todas' || b.category === category)
   ), [books, query, status, category])
+
   const remove = (id) => {
     const next = books.filter(b => b.id !== id)
     setBooks(next)
@@ -146,75 +389,477 @@ function BooksPage({ query, onNotice }) {
     localStorage.setItem('book-prime-admin-books', JSON.stringify(savedOnly))
     onNotice('Livro removido desta lista.')
   }
-  return <div className="content">
-    <div className="welcome-row"><div><div className="eyebrow"><BookOpen size={14}/> BIBLIOTECA</div><h1>Gerenciar livros</h1><p>Consulte, organize e mantenha seu catálogo atualizado.</p></div>
-      <Link className="primary-button" to="/livros/novo"><Plus size={17}/> Adicionar livro</Link></div>
-    <div className="book-summary"><div><span>Total no catálogo</span><strong>{books.length.toLocaleString('pt-BR')}</strong></div><div><span>Publicados</span><strong>{books.filter(b=>b.status==='Publicado').length}</strong></div><div><span>Em processamento</span><strong>{books.filter(b=>b.status==='Processando').length}</strong></div></div>
-    <section className="panel library-panel">
-      <div className="library-toolbar"><div><h2>Todos os livros</h2><p>{filtered.length} resultado(s) encontrado(s)</p></div><div className="filters">
-        <label className="filter-select"><Filter size={14}/><select value={category} onChange={e=>setCategory(e.target.value)}><option>Todas</option><option>Estratégia</option><option>Filosofia</option><option>Literatura</option><option>História</option><option>Desenvolvimento pessoal</option></select></label>
-        <select className="status-select" value={status} onChange={e=>setStatus(e.target.value)}><option>Todos</option><option>Publicado</option><option>Processando</option></select>
-      </div></div>
-      <div className="table-wrap"><table className="library-table"><thead><tr><th>LIVRO</th><th>CATEGORIA</th><th>STATUS</th><th>LEITURAS</th><th>AÇÕES</th></tr></thead>
-        <tbody>{filtered.map(book=><tr key={book.id}><td><BookCell book={book}/></td><td><span className="category-pill">{book.category}</span></td><td><Status value={book.status}/></td><td className="reads">{book.reads || '—'}</td><td><div className="row-actions"><button title="Editar" onClick={()=>navigate(`/livros/editar/${book.id}`,{state:{book}})}><Pencil size={15}/></button><button title="Excluir" onClick={()=>{if(window.confirm(`Deseja excluir “${book.title}” desta lista?`))remove(book.id)}}><Trash2 size={15}/></button></div></td></tr>)}</tbody>
-      </table>{filtered.length===0 && <div className="empty-state">Nenhum livro encontrado com esses filtros.</div>}</div>
-    </section>
-    <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
-  </div>
+
+  return (
+    <div className="content">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><BookOpen size={14} /> BIBLIOTECA</div>
+          <h1>Gerenciar livros</h1>
+          <p>Consulte, organize e mantenha seu catálogo atualizado.</p>
+        </div>
+        <Link className="primary-button" to="/livros/novo">
+          <Plus size={17} /> Adicionar livro
+        </Link>
+      </div>
+
+      <div className="book-summary">
+        <div><span>Total no catálogo</span><strong>{books.length.toLocaleString('pt-BR')}</strong></div>
+        <div><span>Publicados</span><strong>{books.filter(b => b.status === 'Publicado').length}</strong></div>
+        <div><span>Em processamento</span><strong>{books.filter(b => b.status === 'Processando').length}</strong></div>
+      </div>
+
+      <section className="panel library-panel">
+        <div className="library-toolbar">
+          <div>
+            <h2>Todos os livros</h2>
+            <p>{filtered.length} resultado(s) encontrado(s)</p>
+          </div>
+
+          <div className="filters">
+            <label className="filter-select">
+              <Filter size={14} />
+              <select value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="Todas">Todas</option>
+                {categories.map(item => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+
+            <select className="status-select" value={status} onChange={e => setStatus(e.target.value)}>
+              <option>Todos</option>
+              <option>Publicado</option>
+              <option>Processando</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="table-wrap">
+          <table className="library-table">
+            <thead>
+              <tr><th>LIVRO</th><th>CATEGORIA</th><th>STATUS</th><th>LEITURAS</th><th>AÇÕES</th></tr>
+            </thead>
+            <tbody>
+              {filtered.map(book => (
+                <tr key={book.id}>
+                  <td><BookCell book={book} /></td>
+                  <td><span className="category-pill">{book.category}</span></td>
+                  <td><Status value={book.status} /></td>
+                  <td className="reads">{book.reads || '—'}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button title="Editar" onClick={() => navigate(`/livros/editar/${book.id}`, { state: { book } })}>
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        title="Excluir"
+                        onClick={() => {
+                          if (window.confirm(`Deseja excluir “${book.title}” desta lista?`)) remove(book.id)
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filtered.length === 0 && <div className="empty-state">Nenhum livro encontrado com esses filtros.</div>}
+        </div>
+      </section>
+
+      <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
 }
 
-function BookForm({ onNotice }) {
+function BookForm({ categories, onNotice }) {
   const navigate = useNavigate()
   const location = useLocation()
   const editing = location.pathname.includes('/editar/')
   const book = location.state?.book
-  const [form, setForm] = useState({ title: book?.title || '', author: book?.author || '', category: book?.category || '', status: book?.status || 'Publicado', description: book?.description || '' })
+
+  const [form, setForm] = useState({
+    title: book?.title || '',
+    author: book?.author || '',
+    category: book?.category || '',
+    status: book?.status || 'Publicado',
+    description: book?.description || ''
+  })
+
   const [errors, setErrors] = useState({})
-  const change = (key,value) => setForm(prev=>({...prev,[key]:value}))
+
+  const change = (key, value) => setForm(prev => ({ ...prev, [key]: value }))
+
   const submit = (e) => {
     e.preventDefault()
+
     const nextErrors = {}
     if (!form.title.trim()) nextErrors.title = 'Informe o título do livro.'
     if (!form.author.trim()) nextErrors.author = 'Informe o autor.'
     if (!form.category) nextErrors.category = 'Selecione uma categoria.'
+
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
+
     const saved = JSON.parse(localStorage.getItem('book-prime-admin-books') || '[]')
+
     if (editing && book) {
-      const updated = saved.map(item=>item.id===book.id?{...item,...form}:item)
-      localStorage.setItem('book-prime-admin-books',JSON.stringify(updated))
+      const updated = saved.map(item => item.id === book.id ? { ...item, ...form } : item)
+      localStorage.setItem('book-prime-admin-books', JSON.stringify(updated))
     } else {
-      const item = {...form,id:`${Date.now()}`,reads:'0',initials:form.title.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase(),color:'cover-blue'}
-      localStorage.setItem('book-prime-admin-books',JSON.stringify([item,...saved]))
+      const item = {
+        ...form,
+        id: `${Date.now()}`,
+        reads: '0',
+        initials: form.title.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase(),
+        color: 'cover-blue'
+      }
+      localStorage.setItem('book-prime-admin-books', JSON.stringify([item, ...saved]))
     }
-    onNotice(editing ? 'As informações do livro foram atualizadas neste navegador.' : 'Livro cadastrado neste navegador. A integração permanente será feita na próxima etapa.')
+
+    onNotice(editing
+      ? 'As informações do livro foram atualizadas neste navegador.'
+      : 'Livro cadastrado neste navegador. A integração permanente será feita na próxima etapa.'
+    )
+
     navigate('/livros')
   }
-  return <div className="content">
-    <div className="welcome-row"><div><div className="eyebrow"><BookOpen size={14}/> BIBLIOTECA / {editing?'EDIÇÃO':'NOVO CADASTRO'}</div><h1>{editing?'Editar livro':'Adicionar livro'}</h1><p>Preencha as informações principais do título.</p></div>
-      <Link className="outline-button back-button" to="/livros"><ArrowLeft size={15}/> Voltar para livros</Link></div>
-    <form className="panel book-form" onSubmit={submit}>
-      <div className="form-section-title"><div className="form-section-icon"><FileText size={17}/></div><div><h2>Informações do livro</h2><p>Os campos marcados são necessários para o cadastro.</p></div></div>
-      <div className="form-grid">
-        <label className="field full"><span>Título do livro <b>*</b></span><input value={form.title} onChange={e=>change('title',e.target.value)} placeholder="Ex.: A Arte da Guerra"/>{errors.title&&<small className="field-error">{errors.title}</small>}</label>
-        <label className="field"><span>Autor <b>*</b></span><input value={form.author} onChange={e=>change('author',e.target.value)} placeholder="Nome do autor"/>{errors.author&&<small className="field-error">{errors.author}</small>}</label>
-        <label className="field"><span>Categoria <b>*</b></span><select value={form.category} onChange={e=>change('category',e.target.value)}><option value="">Selecione uma categoria</option><option>Estratégia</option><option>Filosofia</option><option>Literatura</option><option>História</option><option>Desenvolvimento pessoal</option><option>Ciência</option><option>Biografia</option></select>{errors.category&&<small className="field-error">{errors.category}</small>}</label>
-        <label className="field"><span>Status de publicação</span><select value={form.status} onChange={e=>change('status',e.target.value)}><option>Publicado</option><option>Processando</option></select></label>
-        <label className="field full"><span>Descrição</span><textarea rows="5" value={form.description} onChange={e=>change('description',e.target.value)} placeholder="Escreva uma breve apresentação do livro..."/></label>
+
+  return (
+    <div className="content">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><BookOpen size={14} /> BIBLIOTECA / {editing ? 'EDIÇÃO' : 'NOVO CADASTRO'}</div>
+          <h1>{editing ? 'Editar livro' : 'Adicionar livro'}</h1>
+          <p>Preencha as informações principais do título.</p>
+        </div>
+        <Link className="outline-button back-button" to="/livros">
+          <ArrowLeft size={15} /> Voltar para livros
+        </Link>
       </div>
-      <div className="form-note"><ImagePlus size={17}/><span>O envio da capa e do arquivo PDF será implementado na etapa de Uploads, com armazenamento conectado.</span></div>
-      <div className="form-actions"><Link className="cancel-button" to="/livros">Cancelar</Link><button className="primary-button" type="submit"><Save size={16}/>{editing?'Salvar alterações':'Cadastrar livro'}</button></div>
-    </form>
-    <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
-  </div>
+
+      <form className="panel book-form" onSubmit={submit}>
+        <div className="form-section-title">
+          <div className="form-section-icon"><FileText size={17} /></div>
+          <div>
+            <h2>Informações do livro</h2>
+            <p>Os campos marcados são necessários para o cadastro.</p>
+          </div>
+        </div>
+
+        <div className="form-grid">
+          <label className="field full">
+            <span>Título do livro <b>*</b></span>
+            <input value={form.title} onChange={e => change('title', e.target.value)} placeholder="Ex.: A Arte da Guerra" />
+            {errors.title && <small className="field-error">{errors.title}</small>}
+          </label>
+
+          <label className="field">
+            <span>Autor <b>*</b></span>
+            <input value={form.author} onChange={e => change('author', e.target.value)} placeholder="Nome do autor" />
+            {errors.author && <small className="field-error">{errors.author}</small>}
+          </label>
+
+          <label className="field">
+            <span>Categoria <b>*</b></span>
+            <select value={form.category} onChange={e => change('category', e.target.value)}>
+              <option value="">Selecione uma categoria</option>
+              {categories.map(item => <option key={item} value={item}>{item}</option>)}
+            </select>
+            {errors.category && <small className="field-error">{errors.category}</small>}
+          </label>
+
+          <label className="field">
+            <span>Status de publicação</span>
+            <select value={form.status} onChange={e => change('status', e.target.value)}>
+              <option>Publicado</option>
+              <option>Processando</option>
+            </select>
+          </label>
+
+          <label className="field full">
+            <span>Descrição</span>
+            <textarea
+              rows="5"
+              value={form.description}
+              onChange={e => change('description', e.target.value)}
+              placeholder="Escreva uma breve apresentação do livro..."
+            />
+          </label>
+        </div>
+
+        <div className="form-note">
+          <ImagePlus size={17} />
+          <span>O envio da capa e do arquivo PDF será implementado na etapa de Uploads, com armazenamento conectado.</span>
+        </div>
+
+        <div className="form-actions">
+          <Link className="cancel-button" to="/livros">Cancelar</Link>
+          <button className="primary-button" type="submit">
+            <Save size={16} /> {editing ? 'Salvar alterações' : 'Cadastrar livro'}
+          </button>
+        </div>
+      </form>
+
+      <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
 }
 
-function ComingSoon({active}) {
-  return <div className="content"><div className="welcome-row"><div><div className="eyebrow"><Sparkles size={14}/> BOOK PRIME ADMIN</div><h1>{active}</h1><p>Esta seção será desenvolvida nas próximas etapas.</p></div></div><div className="panel coming-soon"><div className="coming-icon"><Activity size={25}/></div><h2>Estamos preparando esta área</h2><p>A navegação está pronta. Em breve você poderá gerenciar esta seção por aqui.</p><Link className="outline-button" to="/">Voltar ao Dashboard</Link></div></div>
+function CategoriesPage({ categories, onSave, onNotice }) {
+  const [name, setName] = useState('')
+  const [editingCategory, setEditingCategory] = useState(null)
+
+  const resetForm = () => {
+    setName('')
+    setEditingCategory(null)
+  }
+
+  const submit = (e) => {
+    e.preventDefault()
+
+    const cleanName = name.trim()
+
+    if (!cleanName) {
+      onNotice('Digite o nome da categoria.')
+      return
+    }
+
+    const duplicate = categories.some(item =>
+      item.toLowerCase() === cleanName.toLowerCase() &&
+      item !== editingCategory
+    )
+
+    if (duplicate) {
+      onNotice('Essa categoria já existe.')
+      return
+    }
+
+    if (editingCategory) {
+      const next = categories.map(item =>
+        item === editingCategory ? cleanName : item
+      )
+
+      onSave(next)
+      onNotice('Categoria atualizada com sucesso.')
+    } else {
+      onSave([...categories, cleanName])
+      onNotice('Categoria adicionada com sucesso.')
+    }
+
+    resetForm()
+  }
+
+  const edit = (category) => {
+    setEditingCategory(category)
+    setName(category)
+  }
+
+  const remove = (category) => {
+    const books = readBooks()
+    const inUse = books.some(book => book.category === category)
+
+    if (inUse) {
+      onNotice('Não é possível excluir: existem livros usando esta categoria. Altere a categoria desses livros primeiro.')
+      return
+    }
+
+    if (!window.confirm(`Deseja realmente excluir a categoria "${category}"?`)) return
+
+    onSave(categories.filter(item => item !== category))
+    if (editingCategory === category) resetForm()
+    onNotice('Categoria excluída com sucesso.')
+  }
+
+  return (
+    <div className="content">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Tags size={14} /> ORGANIZAÇÃO DA BIBLIOTECA</div>
+          <h1>Gerenciar categorias</h1>
+          <p>Organize os livros por assunto e mantenha seu catálogo estruturado.</p>
+        </div>
+      </div>
+
+      <section className="panel book-form">
+        <div className="form-section-title">
+          <div className="form-section-icon"><Tags size={17} /></div>
+          <div>
+            <h2>{editingCategory ? 'Editar categoria' : 'Adicionar categoria'}</h2>
+            <p>As categorias cadastradas aparecerão automaticamente nos livros e filtros.</p>
+          </div>
+        </div>
+
+        <form onSubmit={submit}>
+          <div className="form-grid">
+            <label className="field full">
+              <span>Nome da categoria <b>*</b></span>
+              <input
+                value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="Ex.: Tecnologia, Romance, Educação..."
+              />
+            </label>
+          </div>
+
+          <div className="form-actions">
+            {editingCategory && (
+              <button type="button" className="cancel-button" onClick={resetForm}>
+                Cancelar edição
+              </button>
+            )}
+
+            <button className="primary-button" type="submit">
+              {editingCategory ? <Save size={16} /> : <Plus size={17} />}
+              {editingCategory ? 'Salvar categoria' : 'Adicionar categoria'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel library-panel">
+        <div className="library-toolbar">
+          <div>
+            <h2>Categorias cadastradas</h2>
+            <p>{categories.length} categoria(s) disponível(is)</p>
+          </div>
+        </div>
+
+        <div className="table-wrap">
+          <table className="library-table">
+            <thead>
+              <tr>
+                <th>NOME DA CATEGORIA</th>
+                <th>ORDEM</th>
+                <th>AÇÕES</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {categories.map((category, index) => (
+                <tr key={category}>
+                  <td>
+                    <div className="book-cell">
+                      <div className="activity-icon blue"><Tags size={16} /></div>
+                      <div><strong>{category}</strong></div>
+                    </div>
+                  </td>
+                  <td>{String(index + 1).padStart(2, '0')}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button title="Editar categoria" onClick={() => edit(category)}>
+                        <Pencil size={15} />
+                      </button>
+                      <button title="Excluir categoria" onClick={() => remove(category)}>
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {categories.length === 0 && (
+            <div className="empty-state">Nenhuma categoria cadastrada.</div>
+          )}
+        </div>
+      </section>
+
+      <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
 }
-function BookCell({book}) { return <div className="book-cell"><div className={`book-cover ${book.color||'cover-blue'}`}>{book.initials||'BK'}</div><div><strong>{book.title}</strong><small>{book.author}</small></div></div> }
-function Status({value}) { return <span className={`status ${value==='Publicado'?'published':'processing'}`}><i/>{value}</span> }
-function Stat({icon:Icon,label,value,change,detail}) { return <div className="stat-card"><div className="stat-top"><div className="stat-icon"><Icon size={18}/></div><button className="stat-more"><MoreHorizontal size={18}/></button></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-foot"><span className="positive"><ArrowUpRight size={14}/>{change}</span><small>{detail}</small></div></div> }
-function StoragePanel() { return <div className="panel storage-panel"><div className="panel-heading"><div><h2>Armazenamento</h2><p>Uso do espaço disponível</p></div><MoreHorizontal size={19}/></div><div className="storage-chart"><div className="donut"><div><strong>68%</strong><small>utilizado</small></div></div></div><div className="storage-total"><strong>6,8 GB <span>/ 10 GB</span></strong><small>Espaço utilizado no total</small></div><div className="storage-breakdown"><div><span><i className="file-dot blue-dot"/>Arquivos PDF</span><strong>4,9 GB</strong></div><div><span><i className="file-dot purple-dot"/>Capas e imagens</span><strong>1,9 GB</strong></div></div></div> }
+
+function ComingSoon({ active }) {
+  return (
+    <div className="content">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Sparkles size={14} /> BOOK PRIME ADMIN</div>
+          <h1>{active}</h1>
+          <p>Esta seção será desenvolvida nas próximas etapas.</p>
+        </div>
+      </div>
+
+      <div className="panel coming-soon">
+        <div className="coming-icon"><Activity size={25} /></div>
+        <h2>Estamos preparando esta área</h2>
+        <p>A navegação está pronta. Em breve você poderá gerenciar esta seção por aqui.</p>
+        <Link className="outline-button" to="/">Voltar ao Dashboard</Link>
+      </div>
+    </div>
+  )
+}
+
+function BookCell({ book }) {
+  return (
+    <div className="book-cell">
+      <div className={`book-cover ${book.color || 'cover-blue'}`}>
+        {book.initials || 'BK'}
+      </div>
+      <div>
+        <strong>{book.title}</strong>
+        <small>{book.author}</small>
+      </div>
+    </div>
+  )
+}
+
+function Status({ value }) {
+  return (
+    <span className={`status ${value === 'Publicado' ? 'published' : 'processing'}`}>
+      <i />{value}
+    </span>
+  )
+}
+
+function Stat({ icon: Icon, label, value, change, detail }) {
+  return (
+    <div className="stat-card">
+      <div className="stat-top">
+        <div className="stat-icon"><Icon size={18} /></div>
+        <button className="stat-more"><MoreHorizontal size={18} /></button>
+      </div>
+      <div className="stat-label">{label}</div>
+      <div className="stat-value">{value}</div>
+      <div className="stat-foot">
+        <span className="positive"><ArrowUpRight size={14} />{change}</span>
+        <small>{detail}</small>
+      </div>
+    </div>
+  )
+}
+
+function StoragePanel() {
+  return (
+    <div className="panel storage-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Armazenamento</h2>
+          <p>Uso do espaço disponível</p>
+        </div>
+        <MoreHorizontal size={19} />
+      </div>
+
+      <div className="storage-chart">
+        <div className="donut">
+          <div><strong>68%</strong><small>utilizado</small></div>
+        </div>
+      </div>
+
+      <div className="storage-total">
+        <strong>6,8 GB <span>/ 10 GB</span></strong>
+        <small>Espaço utilizado no total</small>
+      </div>
+
+      <div className="storage-breakdown">
+        <div><span><i className="file-dot blue-dot" />Arquivos PDF</span><strong>4,9 GB</strong></div>
+        <div><span><i className="file-dot purple-dot" />Capas e imagens</span><strong>1,9 GB</strong></div>
+      </div>
+    </div>
+  )
+}
 
 export default App
