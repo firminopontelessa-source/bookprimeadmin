@@ -10,6 +10,7 @@ import {
   useParams
 } from 'react-router-dom'
 import { supabase } from './lib/supabase'
+import { storageSupabase } from './lib/storageSupabase'
 import UploadsPage from './pages/UploadsPage'
 
 import {
@@ -608,7 +609,7 @@ function Dashboard({ onNotice }) {
               mapped.coverDisplayUrl = book.cover_url
             } else {
               const { data: signedData, error: signedError } =
-                await supabase.storage
+                await storageSupabase.storage
                   .from(BUCKET)
                   .createSignedUrl(book.cover_url, 3600)
 
@@ -888,7 +889,7 @@ function BooksPage({ query, categories, onNotice }) {
             mapped.coverDisplayUrl = book.cover_url
           } else {
             const { data: signedData, error: signedError } =
-              await supabase.storage
+              await storageSupabase.storage
                 .from(BUCKET)
                 .createSignedUrl(book.cover_url, 3600)
 
@@ -1159,8 +1160,9 @@ function BookForm({ categories, onNotice }) {
       )
 
       navigate('/livros')
-    } catch {
-      onNotice('Ocorreu um erro inesperado ao salvar o livro.')
+    } catch (error) {
+      console.error('Erro ao salvar livro:', error)
+      onNotice('Erro ao salvar livro: ' + (error?.message || 'falha inesperada'))
     } finally {
       setSaving(false)
     }
