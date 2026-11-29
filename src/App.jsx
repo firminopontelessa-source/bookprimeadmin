@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   Link,
@@ -10,6 +9,7 @@ import {
   useParams
 } from 'react-router-dom'
 import { supabase } from './lib/supabase'
+import UploadsPage from './pages/UploadsPage'
 
 import {
   LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
@@ -18,7 +18,7 @@ import {
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
 } from 'lucide-react'
 
-const ADMIN_EMAIL = 'firminopontelessa@gmail.com'
+const ADMIN_EMAIL = 'firminopontel@gmail.com'
 
 const navMain = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
@@ -544,6 +544,11 @@ function AdminPanel({ onLogout, userEmail }) {
           />
 
           <Route
+            path="/uploads"
+            element={<UploadsPage onNotice={setNotice} />}
+          />
+
+          <Route
             path="/categorias"
             element={
               <CategoriesPage
@@ -585,34 +590,10 @@ function Dashboard({ onNotice }) {
       </div>
 
       <section className="stats-grid">
-        <Stat
-          icon={BookOpen}
-          label="Total de livros"
-          value="1.284"
-          change="+12,8%"
-          detail="em relação ao mês passado"
-        />
-        <Stat
-          icon={Users}
-          label="Usuários cadastrados"
-          value="8.492"
-          change="+8,2%"
-          detail="em relação ao mês passado"
-        />
-        <Stat
-          icon={Crown}
-          label="Membros VIP"
-          value="1.036"
-          change="+5,4%"
-          detail="em relação ao mês passado"
-        />
-        <Stat
-          icon={Eye}
-          label="Leituras realizadas"
-          value="24.8k"
-          change="+18,6%"
-          detail="em relação ao mês passado"
-        />
+        <Stat icon={BookOpen} label="Total de livros" value="1.284" change="+12,8%" detail="em relação ao mês passado" />
+        <Stat icon={Users} label="Usuários cadastrados" value="8.492" change="+8,2%" detail="em relação ao mês passado" />
+        <Stat icon={Crown} label="Membros VIP" value="1.036" change="+5,4%" detail="em relação ao mês passado" />
+        <Stat icon={Eye} label="Leituras realizadas" value="24.8k" change="+18,6%" detail="em relação ao mês passado" />
       </section>
 
       <section className="middle-grid">
@@ -643,43 +624,16 @@ function Dashboard({ onNotice }) {
               {[0, 1, 2, 3, 4, 5].map(n => (
                 <div className="grid-line" key={n} />
               ))}
-              <svg
-                viewBox="0 0 700 210"
-                preserveAspectRatio="none"
-                role="img"
-                aria-label="Gráfico de crescimento"
-              >
+              <svg viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico de crescimento">
                 <defs>
-                  <linearGradient
-                    id="areaBlue"
-                    x1="0"
-                    x2="0"
-                    y1="0"
-                    y2="1"
-                  >
+                  <linearGradient id="areaBlue" x1="0" x2="0" y1="0" y2="1">
                     <stop offset="0%" stopColor="#2685ff" stopOpacity=".25" />
                     <stop offset="100%" stopColor="#2685ff" stopOpacity="0" />
                   </linearGradient>
                 </defs>
-                <path
-                  d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20 L700 210 L0 210Z"
-                  fill="url(#areaBlue)"
-                />
-                <path
-                  d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20"
-                  fill="none"
-                  stroke="#368cff"
-                  strokeWidth="3"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path
-                  d="M0 188 C55 181 70 190 100 174 S165 181 200 160 S265 170 300 151 S365 165 400 139 S465 151 500 130 S565 142 600 116 S660 125 700 105"
-                  fill="none"
-                  stroke="#9b83ff"
-                  strokeWidth="2"
-                  strokeDasharray="5 5"
-                  vectorEffect="non-scaling-stroke"
-                />
+                <path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20 L700 210 L0 210Z" fill="url(#areaBlue)" />
+                <path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20" fill="none" stroke="#368cff" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+                <path d="M0 188 C55 181 70 190 100 174 S165 181 200 160 S265 170 300 151 S365 165 400 139 S465 151 500 130 S565 142 600 116 S660 125 700 105" fill="none" stroke="#9b83ff" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
               </svg>
               <div className="x-labels">
                 <span>Seg</span><span>Ter</span><span>Qua</span>
@@ -695,10 +649,7 @@ function Dashboard({ onNotice }) {
               <h2>Atividade recente</h2>
               <p>Últimas movimentações</p>
             </div>
-            <button
-              className="more-button"
-              onClick={() => onNotice('Exibindo as atividades mais recentes.')}
-            >
+            <button className="more-button" onClick={() => onNotice('Exibindo as atividades mais recentes.')}>
               <MoreHorizontal size={20} />
             </button>
           </div>
@@ -720,10 +671,7 @@ function Dashboard({ onNotice }) {
             })}
           </div>
 
-          <button
-            className="text-link"
-            onClick={() => onNotice('O histórico completo estará disponível em breve.')}
-          >
+          <button className="text-link" onClick={() => onNotice('O histórico completo estará disponível em breve.')}>
             Ver todas as atividades <ArrowUpRight size={14} />
           </button>
         </div>
@@ -755,9 +703,7 @@ function Dashboard({ onNotice }) {
                 {initialBooks.slice(0, 3).map(book => (
                   <tr key={book.id}>
                     <td><BookCell book={book} /></td>
-                    <td>
-                      <span className="category-pill">{book.category}</span>
-                    </td>
+                    <td><span className="category-pill">{book.category}</span></td>
                     <td><Status value={book.status} /></td>
                     <td className="reads">{book.reads}</td>
                   </tr>
@@ -834,9 +780,7 @@ function BooksPage({ query, categories, onNotice }) {
     <div className="content">
       <div className="welcome-row">
         <div>
-          <div className="eyebrow">
-            <BookOpen size={14} /> BIBLIOTECA
-          </div>
+          <div className="eyebrow"><BookOpen size={14} /> BIBLIOTECA</div>
           <h1>Gerenciar livros</h1>
           <p>Consulte, organize e mantenha seu catálogo atualizado.</p>
         </div>
@@ -870,10 +814,7 @@ function BooksPage({ query, categories, onNotice }) {
           <div className="filters">
             <label className="filter-select">
               <Filter size={14} />
-              <select
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-              >
+              <select value={category} onChange={e => setCategory(e.target.value)}>
                 <option value="Todas">Todas</option>
                 {categories.map(item => (
                   <option key={item} value={item}>{item}</option>
@@ -881,11 +822,7 @@ function BooksPage({ query, categories, onNotice }) {
               </select>
             </label>
 
-            <select
-              className="status-select"
-              value={status}
-              onChange={e => setStatus(e.target.value)}
-            >
+            <select className="status-select" value={status} onChange={e => setStatus(e.target.value)}>
               <option>Todos</option>
               <option>Publicado</option>
               <option>Processando</option>
@@ -910,27 +847,18 @@ function BooksPage({ query, categories, onNotice }) {
                     <th>AÇÕES</th>
                   </tr>
                 </thead>
-
                 <tbody>
                   {filtered.map(book => (
                     <tr key={book.id}>
                       <td><BookCell book={book} /></td>
-                      <td>
-                        <span className="category-pill">
-                          {book.category || '—'}
-                        </span>
-                      </td>
+                      <td><span className="category-pill">{book.category || '—'}</span></td>
                       <td><Status value={book.status} /></td>
                       <td className="reads">{book.reads}</td>
                       <td>
                         <div className="row-actions">
-                          <button
-                            title="Editar"
-                            onClick={() => navigate(`/livros/editar/${book.id}`)}
-                          >
+                          <button title="Editar" onClick={() => navigate(`/livros/editar/${book.id}`)}>
                             <Pencil size={15} />
                           </button>
-
                           <button
                             title="Excluir"
                             onClick={() => {
@@ -949,9 +877,7 @@ function BooksPage({ query, categories, onNotice }) {
               </table>
 
               {filtered.length === 0 && (
-                <div className="empty-state">
-                  Nenhum livro encontrado com esses filtros.
-                </div>
+                <div className="empty-state">Nenhum livro encontrado com esses filtros.</div>
               )}
             </>
           )}
@@ -1033,17 +959,9 @@ function BookForm({ categories, onNotice }) {
 
     const nextErrors = {}
 
-    if (!form.title.trim()) {
-      nextErrors.title = 'Informe o título do livro.'
-    }
-
-    if (!form.author.trim()) {
-      nextErrors.author = 'Informe o autor.'
-    }
-
-    if (!form.category) {
-      nextErrors.category = 'Selecione uma categoria.'
-    }
+    if (!form.title.trim()) nextErrors.title = 'Informe o título do livro.'
+    if (!form.author.trim()) nextErrors.author = 'Informe o autor.'
+    if (!form.category) nextErrors.category = 'Selecione uma categoria.'
 
     setErrors(nextErrors)
 
@@ -1053,18 +971,12 @@ function BookForm({ categories, onNotice }) {
 
     try {
       const bookData = mapBookToDatabase(form)
-
       let result
 
       if (editing) {
-        result = await supabase
-          .from('books')
-          .update(bookData)
-          .eq('id', id)
+        result = await supabase.from('books').update(bookData).eq('id', id)
       } else {
-        result = await supabase
-          .from('books')
-          .insert(bookData)
+        result = await supabase.from('books').insert(bookData)
       }
 
       if (result.error) {
@@ -1112,9 +1024,7 @@ function BookForm({ categories, onNotice }) {
 
       <form className="panel book-form" onSubmit={submit}>
         <div className="form-section-title">
-          <div className="form-section-icon">
-            <FileText size={17} />
-          </div>
+          <div className="form-section-icon"><FileText size={17} /></div>
           <div>
             <h2>Informações do livro</h2>
             <p>Os campos marcados são necessários para o cadastro.</p>
@@ -1124,50 +1034,28 @@ function BookForm({ categories, onNotice }) {
         <div className="form-grid">
           <label className="field full">
             <span>Título do livro <b>*</b></span>
-            <input
-              value={form.title}
-              onChange={e => change('title', e.target.value)}
-              placeholder="Ex.: A Arte da Guerra"
-            />
-            {errors.title && (
-              <small className="field-error">{errors.title}</small>
-            )}
+            <input value={form.title} onChange={e => change('title', e.target.value)} placeholder="Ex.: A Arte da Guerra" />
+            {errors.title && <small className="field-error">{errors.title}</small>}
           </label>
 
           <label className="field">
             <span>Autor <b>*</b></span>
-            <input
-              value={form.author}
-              onChange={e => change('author', e.target.value)}
-              placeholder="Nome do autor"
-            />
-            {errors.author && (
-              <small className="field-error">{errors.author}</small>
-            )}
+            <input value={form.author} onChange={e => change('author', e.target.value)} placeholder="Nome do autor" />
+            {errors.author && <small className="field-error">{errors.author}</small>}
           </label>
 
           <label className="field">
             <span>Categoria <b>*</b></span>
-            <select
-              value={form.category}
-              onChange={e => change('category', e.target.value)}
-            >
+            <select value={form.category} onChange={e => change('category', e.target.value)}>
               <option value="">Selecione uma categoria</option>
-              {categories.map(item => (
-                <option key={item} value={item}>{item}</option>
-              ))}
+              {categories.map(item => <option key={item} value={item}>{item}</option>)}
             </select>
-            {errors.category && (
-              <small className="field-error">{errors.category}</small>
-            )}
+            {errors.category && <small className="field-error">{errors.category}</small>}
           </label>
 
           <label className="field">
             <span>Status de publicação</span>
-            <select
-              value={form.status}
-              onChange={e => change('status', e.target.value)}
-            >
+            <select value={form.status} onChange={e => change('status', e.target.value)}>
               <option>Publicado</option>
               <option>Processando</option>
             </select>
@@ -1175,38 +1063,20 @@ function BookForm({ categories, onNotice }) {
 
           <label className="field full">
             <span>Descrição</span>
-            <textarea
-              rows="5"
-              value={form.description}
-              onChange={e => change('description', e.target.value)}
-              placeholder="Escreva uma breve apresentação do livro..."
-            />
+            <textarea rows="5" value={form.description} onChange={e => change('description', e.target.value)} placeholder="Escreva uma breve apresentação do livro..." />
           </label>
         </div>
 
         <div className="form-note">
           <ImagePlus size={17} />
-          <span>
-            O envio da capa e do arquivo PDF será implementado na etapa de Uploads.
-          </span>
+          <span>O envio da capa e do arquivo PDF será feito na área de Uploads.</span>
         </div>
 
         <div className="form-actions">
-          <Link className="cancel-button" to="/livros">
-            Cancelar
-          </Link>
-
-          <button
-            className="primary-button"
-            type="submit"
-            disabled={saving}
-          >
+          <Link className="cancel-button" to="/livros">Cancelar</Link>
+          <button className="primary-button" type="submit" disabled={saving}>
             <Save size={16} />
-            {saving
-              ? 'Salvando...'
-              : editing
-                ? 'Salvar alterações'
-                : 'Cadastrar livro'}
+            {saving ? 'Salvando...' : editing ? 'Salvar alterações' : 'Cadastrar livro'}
           </button>
         </div>
       </form>
@@ -1253,7 +1123,6 @@ function CategoriesPage({ categories, onSave, onNotice }) {
       const next = categories.map(item =>
         item === editingCategory ? cleanName : item
       )
-
       onSave(next)
       onNotice('Categoria atualizada com sucesso.')
     } else {
@@ -1292,9 +1161,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 
     onSave(categories.filter(item => item !== category))
 
-    if (editingCategory === category) {
-      resetForm()
-    }
+    if (editingCategory === category) resetForm()
 
     onNotice('Categoria excluída com sucesso.')
   }
@@ -1303,9 +1170,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
     <div className="content">
       <div className="welcome-row">
         <div>
-          <div className="eyebrow">
-            <Tags size={14} /> ORGANIZAÇÃO DA BIBLIOTECA
-          </div>
+          <div className="eyebrow"><Tags size={14} /> ORGANIZAÇÃO DA BIBLIOTECA</div>
           <h1>Gerenciar categorias</h1>
           <p>Organize os livros por assunto e mantenha seu catálogo estruturado.</p>
         </div>
@@ -1313,9 +1178,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 
       <section className="panel book-form">
         <div className="form-section-title">
-          <div className="form-section-icon">
-            <Tags size={17} />
-          </div>
+          <div className="form-section-icon"><Tags size={17} /></div>
           <div>
             <h2>{editingCategory ? 'Editar categoria' : 'Adicionar categoria'}</h2>
             <p>As categorias cadastradas aparecerão automaticamente nos livros e filtros.</p>
@@ -1326,25 +1189,16 @@ function CategoriesPage({ categories, onSave, onNotice }) {
           <div className="form-grid">
             <label className="field full">
               <span>Nome da categoria <b>*</b></span>
-              <input
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Ex.: Tecnologia, Romance, Educação..."
-              />
+              <input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Tecnologia, Romance, Educação..." />
             </label>
           </div>
 
           <div className="form-actions">
             {editingCategory && (
-              <button
-                type="button"
-                className="cancel-button"
-                onClick={resetForm}
-              >
+              <button type="button" className="cancel-button" onClick={resetForm}>
                 Cancelar edição
               </button>
             )}
-
             <button className="primary-button" type="submit">
               {editingCategory ? <Save size={16} /> : <Plus size={17} />}
               {editingCategory ? 'Salvar categoria' : 'Adicionar categoria'}
@@ -1370,31 +1224,22 @@ function CategoriesPage({ categories, onSave, onNotice }) {
                 <th>AÇÕES</th>
               </tr>
             </thead>
-
             <tbody>
               {categories.map((category, index) => (
                 <tr key={category}>
                   <td>
                     <div className="book-cell">
-                      <div className="activity-icon blue">
-                        <Tags size={16} />
-                      </div>
+                      <div className="activity-icon blue"><Tags size={16} /></div>
                       <div><strong>{category}</strong></div>
                     </div>
                   </td>
                   <td>{String(index + 1).padStart(2, '0')}</td>
                   <td>
                     <div className="row-actions">
-                      <button
-                        title="Editar categoria"
-                        onClick={() => edit(category)}
-                      >
+                      <button title="Editar categoria" onClick={() => edit(category)}>
                         <Pencil size={15} />
                       </button>
-                      <button
-                        title="Excluir categoria"
-                        onClick={() => remove(category)}
-                      >
+                      <button title="Excluir categoria" onClick={() => remove(category)}>
                         <Trash2 size={15} />
                       </button>
                     </div>
@@ -1405,9 +1250,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
           </table>
 
           {categories.length === 0 && (
-            <div className="empty-state">
-              Nenhuma categoria cadastrada.
-            </div>
+            <div className="empty-state">Nenhuma categoria cadastrada.</div>
           )}
         </div>
       </section>
@@ -1426,23 +1269,17 @@ function ComingSoon({ active }) {
     <div className="content">
       <div className="welcome-row">
         <div>
-          <div className="eyebrow">
-            <Sparkles size={14} /> BOOK PRIME ADMIN
-          </div>
+          <div className="eyebrow"><Sparkles size={14} /> BOOK PRIME ADMIN</div>
           <h1>{active}</h1>
           <p>Esta seção será desenvolvida nas próximas etapas.</p>
         </div>
       </div>
 
       <div className="panel coming-soon">
-        <div className="coming-icon">
-          <Activity size={25} />
-        </div>
+        <div className="coming-icon"><Activity size={25} /></div>
         <h2>Estamos preparando esta área</h2>
         <p>A navegação está pronta. Em breve você poderá gerenciar esta seção por aqui.</p>
-        <Link className="outline-button" to="/">
-          Voltar ao Dashboard
-        </Link>
+        <Link className="outline-button" to="/">Voltar ao Dashboard</Link>
       </div>
     </div>
   )
@@ -1478,19 +1315,13 @@ function Stat({ icon: Icon, label, value, change, detail }) {
   return (
     <div className="stat-card">
       <div className="stat-top">
-        <div className="stat-icon">
-          <Icon size={18} />
-        </div>
-        <button className="stat-more">
-          <MoreHorizontal size={18} />
-        </button>
+        <div className="stat-icon"><Icon size={18} /></div>
+        <button className="stat-more"><MoreHorizontal size={18} /></button>
       </div>
       <div className="stat-label">{label}</div>
       <div className="stat-value">{value}</div>
       <div className="stat-foot">
-        <span className="positive">
-          <ArrowUpRight size={14} />{change}
-        </span>
+        <span className="positive"><ArrowUpRight size={14} />{change}</span>
         <small>{detail}</small>
       </div>
     </div>
@@ -1524,15 +1355,11 @@ function StoragePanel() {
 
       <div className="storage-breakdown">
         <div>
-          <span>
-            <i className="file-dot blue-dot" />Arquivos PDF
-          </span>
+          <span><i className="file-dot blue-dot" />Arquivos PDF</span>
           <strong>4,9 GB</strong>
         </div>
         <div>
-          <span>
-            <i className="file-dot purple-dot" />Capas e imagens
-          </span>
+          <span><i className="file-dot purple-dot" />Capas e imagens</span>
           <strong>1,9 GB</strong>
         </div>
       </div>
