@@ -52,6 +52,8 @@ export default function UploadsPage({ onNotice }) {
 
     if (!storageSupabase) {
       setError('O armazenamento secundário não está configurado no painel.')
+      setLoading(false)
+      return
     }
 
     const { data, error } = await supabase
@@ -170,7 +172,7 @@ export default function UploadsPage({ onNotice }) {
       )
 
       if (removableOldPaths.length) {
-        const { error: removeError } = await supabase.storage
+        const { error: removeError } = await storageSupabase.storage
           .from(BUCKET)
           .remove(removableOldPaths)
 
