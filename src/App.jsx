@@ -548,10 +548,80 @@ function AdminPanel({ onLogout, userEmail }) {
 }
 
 // ======================================================
-// DASHBOARD
+// DASHBOARD - DADOS REAIS DO SUPABASE
 // ======================================================
 
 function Dashboard({ onNotice }) {
+  const [books, setBooks] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    const loadDashboardBooks = async () => {
+      setLoading(true)
+      setError('')
+
+      const { data, error } = await supabase
+        .from('books')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      if (!active) return
+
+      if (error) {
+        setError('Não foi possível carregar os livros: ' + error.message)
+        setLoading(false)
+        return
+      }
+
+      const mappedBooks = await Promise.all(
+        (data || []).map(async book => {
+          const mapped = mapBookFromDatabase(book)
+
+          if (book.cover_url) {
+            if (book.cover_url.startsWith('http')) {
+              mapped.coverDisplayUrl = book.cover_url
+            } else {
+              const { data: signedData, error: signedError } =
+                await supabase.storage
+                  .from(BUCKET)
+                  .createSignedUrl(book.cover_url, 3600)
+
+              if (!signedError) {
+                mapped.coverDisplayUrl = signedData?.signedUrl || ''
+              } else {
+                console.error('Erro ao gerar URL da capa:', signedError.message)
+              }
+            }
+          }
+
+          return mapped
+        })
+      )
+
+      if (active) {
+        setBooks(mappedBooks)
+        setLoading(false)
+      }
+    }
+
+    loadDashboardBooks()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const publishedCount = books.filter(
+    book => book.status === 'Publicado'
+  ).length
+
+  const processingCount = books.filter(
+    book => book.status === 'Processando'
+  ).length
+
   return (
     <div className="content">
       <div className="welcome-row">
@@ -568,10 +638,34 @@ function Dashboard({ onNotice }) {
       </div>
 
       <section className="stats-grid">
-        <Stat icon={BookOpen} label="Total de livros" value="1.284" change="+12,8%" detail="em relação ao mês passado" />
-        <Stat icon={Users} label="Usuários cadastrados" value="8.492" change="+8,2%" detail="em relação ao mês passado" />
-        <Stat icon={Crown} label="Membros VIP" value="1.036" change="+5,4%" detail="em relação ao mês passado" />
-        <Stat icon={Eye} label="Leituras realizadas" value="24.8k" change="+18,6%" detail="em relação ao mês passado" />
+        <Stat
+          icon={BookOpen}
+          label="Total de livros"
+          value={loading ? '...' : books.length.toLocaleString('pt-BR')}
+          change={`${publishedCount} publicados`}
+          detail={`${processingCount} em processamento`}
+        />
+        <Stat
+          icon={Users}
+          label="Usuários cadastrados"
+          value="—"
+          change="Em breve"
+          detail="Dados ainda não integrados"
+        />
+        <Stat
+          icon={Crown}
+          label="Membros VIP"
+          value="—"
+          change="Em breve"
+          detail="Dados ainda não integrados"
+        />
+        <Stat
+          icon={Eye}
+          label="Leituras realizadas"
+          value="—"
+          change="Em breve"
+          detail="Dados ainda não integrados"
+        />
       </section>
 
       <section className="middle-grid">
@@ -602,7 +696,7 @@ function Dashboard({ onNotice }) {
               {[0, 1, 2, 3, 4, 5].map(n => (
                 <div className="grid-line" key={n} />
               ))}
-              <svg viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico de crescimento">
+              <svg viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico ilustrativo de crescimento">
                 <defs>
                   <linearGradient id="areaBlue" x1="0" x2="0" y1="0" y2="1">
                     <stop offset="0%" stopColor="#2685ff" stopOpacity=".25" />
@@ -625,32 +719,53 @@ function Dashboard({ onNotice }) {
           <div className="panel-heading">
             <div>
               <h2>Atividade recente</h2>
-              <p>Últimas movimentações</p>
+              <p>Resumo da biblioteca</p>
             </div>
-            <button className="more-button" onClick={() => onNotice('Exibindo as atividades mais recentes.')}>
+            <button
+              className="more-button"
+              onClick={() => onNotice('O histórico de atividades será integrado em breve.')}
+            >
               <MoreHorizontal size={20} />
             </button>
           </div>
 
           <div className="activity-list">
-            {activity.map((item, i) => {
-              const Icon = item.icon
-              return (
-                <div className="activity-item" key={i}>
-                  <div className={`activity-icon ${item.tone}`}>
-                    <Icon size={16} />
-                  </div>
-                  <div>
-                    <strong>{item.title}</strong>
-                    <small>{item.detail}</small>
-                  </div>
-                </div>
-              )
-            })}
+            <div className="activity-item">
+              <div className="activity-icon blue">
+                <BookOpen size={16} />
+              </div>
+              <div>
+                <strong>Livros cadastrados</strong>
+                <small>{books.length} livro(s) no catálogo</small>
+              </div>
+            </div>
+
+            <div className="activity-item">
+              <div className="activity-icon green">
+                <CloudUpload size={16} />
+              </div>
+              <div>
+                <strong>Arquivos armazenados</strong>
+                <small>Gerencie seus arquivos em Uploads</small>
+              </div>
+            </div>
+
+            <div className="activity-item">
+              <div className="activity-icon purple">
+                <Users size={16} />
+              </div>
+              <div>
+                <strong>Usuários</strong>
+                <small>Integração pendente</small>
+              </div>
+            </div>
           </div>
 
-          <button className="text-link" onClick={() => onNotice('O histórico completo estará disponível em breve.')}>
-            Ver todas as atividades <ArrowUpRight size={14} />
+          <button
+            className="text-link"
+            onClick={() => onNotice('O histórico completo será desenvolvido em uma próxima etapa.')}
+          >
+            Histórico completo <ArrowUpRight size={14} />
           </button>
         </div>
       </section>
@@ -668,28 +783,43 @@ function Dashboard({ onNotice }) {
           </div>
 
           <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>TÍTULO</th>
-                  <th>CATEGORIA</th>
-                  <th>STATUS</th>
-                  <th>LEITURAS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {initialBooks.slice(0, 3).map(book => (
-                  <tr key={book.id}>
-                    <td><BookCell book={book} /></td>
-                    <td><span className="category-pill">{book.category}</span></td>
-                    <td><Status value={book.status} /></td>
-                    <td className="reads">{book.reads}</td>
+            {loading ? (
+              <div className="empty-state">Carregando livros...</div>
+            ) : error ? (
+              <div className="empty-state">{error}</div>
+            ) : books.length === 0 ? (
+              <div className="empty-state">
+                Nenhum livro cadastrado ainda.
+              </div>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>TÍTULO</th>
+                    <th>CATEGORIA</th>
+                    <th>STATUS</th>
+                    <th>LEITURAS</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {books.slice(0, 3).map(book => (
+                    <tr key={book.id}>
+                      <td><BookCell book={book} /></td>
+                      <td>
+                        <span className="category-pill">
+                          {book.category || '—'}
+                        </span>
+                      </td>
+                      <td><Status value={book.status} /></td>
+                      <td className="reads">{book.reads}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
+
         <StoragePanel />
       </section>
 
