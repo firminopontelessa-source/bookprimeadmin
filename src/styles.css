@@ -2072,3 +2072,166 @@ tbody tr:hover {
     padding: 13px;
   }
 }
+
+
+/* =========================================
+   GESTÃO DE USUÁRIOS E ACESSO À BIBLIOTECA
+========================================= */
+
+.reader-management .reader-search-panel,
+.reader-management .reader-profile-panel,
+.reader-management .reader-grant-panel,
+.reader-management .reader-library-panel {
+  margin-bottom: 18px;
+}
+
+.reader-search-form,
+.reader-grant-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.reader-search-form .primary-button,
+.reader-grant-form .primary-button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.reader-feedback {
+  margin-top: 15px;
+  padding: 12px 14px;
+  color: #9bc6f5;
+  font-size: 11px;
+  line-height: 1.6;
+  border: 1px solid rgba(49, 136, 255, .18);
+  border-radius: 9px;
+  background: rgba(49, 136, 255, .07);
+}
+
+.reader-feedback-error {
+  color: #ff9aa7;
+  border-color: rgba(255, 101, 120, .2);
+  background: rgba(255, 101, 120, .06);
+}
+
+.reader-profile-panel {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 19px 21px;
+}
+
+.reader-profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  color: #70b2ff;
+  border: 1px solid rgba(49, 136, 255, .22);
+  border-radius: 13px;
+  background: rgba(49, 136, 255, .1);
+}
+
+.reader-profile-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.reader-overline {
+  color: #60a7ff;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+}
+
+.reader-profile-info h2 {
+  margin: 5px 0 3px;
+  color: #edf4ff;
+  font-family: 'Manrope', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.reader-profile-info p {
+  margin: 0;
+  color: #8799b1;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.reader-library-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-left: 15px;
+  border-left: 1px solid var(--line);
+}
+
+.reader-library-count strong {
+  color: #edf4ff;
+  font-family: 'Manrope', sans-serif;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.reader-library-count span {
+  color: #8292a9;
+  font-size: 9px;
+}
+
+.reader-grant-panel .panel-heading {
+  margin-bottom: 18px;
+}
+
+.reader-grant-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 13px;
+  color: #edf4ff;
+  outline: none;
+  border: 1px solid #1e2e44;
+  border-radius: 9px;
+  background: #080e18;
+}
+
+.reader-grant-form select:focus {
+  border-color: #398fff;
+  box-shadow: 0 0 0 3px rgba(49, 136, 255, .1);
+}
+
+.reader-grant-form select:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.reader-library-panel .table-wrap {
+  margin-top: 2px;
+}
+
+@media (max-width: 620px) {
+  .reader-search-form,
+  .reader-grant-form {
+    grid-template-columns: 1fr;
+  }
+
+  .reader-search-form .primary-button,
+  .reader-grant-form .primary-button {
+    width: 100%;
+  }
+
+  .reader-profile-panel {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .reader-library-count {
+    margin-left: 61px;
+    align-items: flex-start;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
