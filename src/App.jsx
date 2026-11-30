@@ -1520,15 +1520,12 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 // USUÁRIOS — GESTÃO DE LEITORES E BIBLIOTECA
 // ======================================================
 
-function UsersPage({ onNotice }) {
+function UsersPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [readers, setReaders] = useState([])
   const [reader, setReader] = useState(null)
-  const [books, setBooks] = useState([])
-  const [libraryIds, setLibraryIds] = useState([])
-  const [selectedBookId, setSelectedBookId] = useState('')
+  const [vipSubscription, setVipSubscription] = useState(null)
   const [loadingReaders, setLoadingReaders] = useState(true)
-  const [loadingBooks, setLoadingBooks] = useState(true)
   const [searching, setSearching] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -1555,29 +1552,19 @@ function UsersPage({ onNotice }) {
   useEffect(() => {
     let active = true
     const loadInitialData = async () => {
-      const [readersResult, booksResult] = await Promise.all([
-        supabase.from('profiles')
-          .select('id, full_name, email, created_at')
-          .order('created_at', { ascending: false })
-          .range(0, 999),
-        supabase.from('books')
-          .select('id, title, author, status')
-          .order('title', { ascending: true })
-      ])
+      const { data, error: readersError } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, created_at')
+        .order('created_at', { ascending: false })
+        .range(0, 999)
       if (!active) return
-      if (readersResult.error) {
-        setError('Não foi possível carregar a lista de leitores: ' + readersResult.error.message)
+      if (readersError) {
+        setError('Não foi possível carregar a lista de leitores: ' + readersError.message)
         setReaders([])
       } else {
-        setReaders(readersResult.data || [])
-      }
-      if (booksResult.error) {
-        setError(previous => previous || ('Não foi possível carregar o catálogo: ' + booksResult.error.message))
-      } else {
-        setBooks(booksResult.data || [])
+        setReaders(data || [])
       }
       setLoadingReaders(false)
-      setLoadingBooks(false)
     }
     loadInitialData()
     return () => { active = false }
@@ -1588,22 +1575,25 @@ function UsersPage({ onNotice }) {
     setError('')
     setMessage('')
     setReader(null)
-    setLibraryIds([])
-    setSelectedBookId('')
+    setVipSubscription(null)
 
-    const { data: library, error: libraryError } = await supabase
-      .from('user_library')
-      .select('book_id')
+    const { data, error: vipError } = await supabase
+      .from('vip_subscriptions')
+      .select('id, plan_name, status, started_at, expires_at')
       .eq('user_id', profile.id)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(1)
 
-    if (libraryError) {
-      setError('Leitor localizado, mas não foi possível carregar a biblioteca: ' + libraryError.message)
+    if (vipError) {
+      setError('Leitor localizado, mas não foi possível consultar o VIP: ' + vipError.message)
       setSearching(false)
       return
     }
 
+    const currentVip = (data || []).find(item => !item.expires_at || new Date(item.expires_at) > new Date()) || null
     setReader(profile)
-    setLibraryIds((library || []).map(item => item.book_id))
+    setVipSubscription(currentVip)
     setSearching(false)
   }
 
@@ -1625,8 +1615,7 @@ function UsersPage({ onNotice }) {
 
     let profile = localMatch || null
     if (!profile) {
-      let query = supabase.from('profiles')
-        .select('id, full_name, email, created_at')
+      let query = supabase.from('profiles').select('id, full_name, email, created_at')
       query = term.includes('@')
         ? query.ilike('email', term.toLowerCase())
         : query.ilike('full_name', '%' + term + '%')
@@ -1651,53 +1640,50 @@ function UsersPage({ onNotice }) {
     await manageReader(profile)
   }
 
-  const grantBook = async (event) => {
-    event.preventDefault()
-    if (!reader || !selectedBookId) return
-    if (libraryIds.includes(selectedBookId)) {
-      setMessage('Este livro já está na biblioteca do leitor.')
-      return
-    }
-
+  const grantVip = async () => {
+    if (!reader || saving) return
     setSaving(true)
     setError('')
     setMessage('')
-    const { error: insertError } = await supabase
-      .from('user_library')
-      .insert({ user_id: reader.id, book_id: selectedBookId })
+    const { data, error: insertError } = await supabase
+      .from('vip_subscriptions')
+      .insert({
+        user_id: reader.id,
+        plan_name: 'VIP',
+        status: 'active',
+        started_at: new Date().toISOString(),
+        expires_at: null
+      })
+      .select('id, plan_name, status, started_at, expires_at')
+      .single()
 
     if (insertError) {
-      if (insertError.code === '23505') {
-        setLibraryIds(previous => [...previous, selectedBookId])
-        setMessage('Este livro já estava liberado para o leitor.')
-      } else {
-        setError('Não foi possível liberar o livro: ' + insertError.message)
-      }
+      setError('Não foi possível ativar o VIP: ' + insertError.message)
     } else {
-      setLibraryIds(previous => [...previous, selectedBookId])
-      setMessage('Livro liberado na biblioteca do leitor com sucesso.')
-      setSelectedBookId('')
+      setVipSubscription(data)
+      setMessage('VIP ativado para este leitor com sucesso.')
     }
     setSaving(false)
   }
 
-  const revokeBook = async (book) => {
-    if (!reader) return
-    if (!window.confirm('Remover "' + book.title + '" da biblioteca deste leitor?')) return
+  const revokeVip = async () => {
+    if (!reader || !vipSubscription || saving) return
+    if (!window.confirm('Tem certeza de que deseja remover o VIP deste leitor?')) return
+    setSaving(true)
     setError('')
     setMessage('')
-    const { error: deleteError } = await supabase
-      .from('user_library')
-      .delete()
-      .eq('user_id', reader.id)
-      .eq('book_id', book.id)
+    const { error: updateError } = await supabase
+      .from('vip_subscriptions')
+      .update({ status: 'cancelled' })
+      .eq('id', vipSubscription.id)
 
-    if (deleteError) {
-      setError('Não foi possível remover o acesso: ' + deleteError.message)
-      return
+    if (updateError) {
+      setError('Não foi possível remover o VIP: ' + updateError.message)
+    } else {
+      setVipSubscription(null)
+      setMessage('VIP removido deste leitor.')
     }
-    setLibraryIds(previous => previous.filter(id => id !== book.id))
-    setMessage('Acesso ao livro removido da biblioteca do leitor.')
+    setSaving(false)
   }
 
   const filteredReaders = readers.filter(profile => {
@@ -1706,10 +1692,6 @@ function UsersPage({ onNotice }) {
     return (profile.full_name || '').toLowerCase().includes(term) ||
       (profile.email || '').toLowerCase().includes(term)
   })
-  const assignedBooks = books.filter(book => libraryIds.includes(book.id))
-  const availableBooks = books.filter(book =>
-    book.status === 'published' && !libraryIds.includes(book.id)
-  )
 
   return (
     <div className="content reader-management">
@@ -1717,7 +1699,7 @@ function UsersPage({ onNotice }) {
         <div>
           <div className="eyebrow"><Users size={14} /> GESTÃO DE LEITORES</div>
           <h1>Gestão de leitores</h1>
-          <p>Consulte os cadastros e gerencie os livros associados à biblioteca de cada leitor.</p>
+          <p>Consulte os cadastros e gerencie o benefício VIP dos leitores.</p>
         </div>
       </div>
 
@@ -1770,12 +1752,7 @@ function UsersPage({ onNotice }) {
           ) : (
             <table className="library-table reader-table">
               <thead>
-                <tr>
-                  <th>LEITOR</th>
-                  <th>E-MAIL</th>
-                  <th>DATA DE CADASTRO</th>
-                  <th>AÇÃO</th>
-                </tr>
+                <tr><th>LEITOR</th><th>E-MAIL</th><th>DATA DE CADASTRO</th><th>AÇÃO</th></tr>
               </thead>
               <tbody>
                 {filteredReaders.map(profile => (
@@ -1783,10 +1760,10 @@ function UsersPage({ onNotice }) {
                     <td>
                       <div className="reader-name-cell">
                         <div className="reader-mini-avatar"><Users size={15} /></div>
-                        <strong>{profile.full_name || 'Nome não informado'}</strong>
+                        <strong>{profile.full_name || profile.email || 'Leitor'}</strong>
                       </div>
                     </td>
-                    <td>{profile.email || 'E-mail não informado'}</td>
+                    <td>{profile.email || '—'}</td>
                     <td>{profile.created_at ? new Date(profile.created_at).toLocaleDateString('pt-BR') : '—'}</td>
                     <td>
                       <button type="button" className="reader-manage-button" onClick={() => manageReader(profile)} disabled={searching}>
@@ -1802,98 +1779,34 @@ function UsersPage({ onNotice }) {
       </section>
 
       {reader && (
-        <>
-          <section className="panel reader-profile-panel">
-            <div className="reader-profile-avatar"><Users size={20} /></div>
-            <div className="reader-profile-info">
-              <span className="reader-overline">LEITOR SELECIONADO</span>
-              <h2>{reader.full_name || 'Nome não informado'}</h2>
-              <p>{reader.email}</p>
-            </div>
-            <div className="reader-library-count">
-              <strong>{libraryIds.length}</strong>
-              <span>livro(s) associado(s)</span>
-            </div>
-          </section>
-
-          <section className="panel reader-grant-panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Biblioteca do leitor</h2>
-                <p>Associe um título publicado à biblioteca individual deste leitor.</p>
-              </div>
-              <div className="form-section-icon"><BookOpen size={17} /></div>
-            </div>
-            <form className="reader-grant-form" onSubmit={grantBook}>
-              <label className="field">
-                <span>Livro disponível</span>
-                <select
-                  value={selectedBookId}
-                  onChange={event => setSelectedBookId(event.target.value)}
-                  disabled={loadingBooks || availableBooks.length === 0}
-                >
-                  <option value="">
-                    {loadingBooks ? 'Carregando catálogo...' : availableBooks.length ? 'Selecione um livro' : 'Nenhum livro disponível para associar'}
-                  </option>
-                  {availableBooks.map(book => (
-                    <option key={book.id} value={book.id}>{book.title} — {book.author}</option>
-                  ))}
-                </select>
-              </label>
-              <button className="primary-button" type="submit" disabled={!selectedBookId || saving}>
-                <Plus size={16} /> {saving ? 'Salvando...' : 'Adicionar à biblioteca'}
+        <section className="panel reader-profile-panel reader-vip-panel">
+          <div className="reader-profile-avatar"><Users size={20} /></div>
+          <div className="reader-profile-info">
+            <span className="reader-overline">LEITOR</span>
+            <h2>{reader.full_name || reader.email || 'Leitor'}</h2>
+            {reader.full_name && reader.email && <p>{reader.email}</p>}
+          </div>
+          <div className={vipSubscription ? 'reader-vip-status is-vip' : 'reader-vip-status'}>
+            <Crown size={17} />
+            <span>{vipSubscription ? 'VIP ATIVO' : 'SEM VIP'}</span>
+          </div>
+          <div className="reader-vip-actions">
+            {vipSubscription ? (
+              <button type="button" className="reader-vip-remove" onClick={revokeVip} disabled={saving}>
+                <ShieldCheck size={16} /> {saving ? 'Salvando...' : 'Remover do VIP'}
               </button>
-            </form>
-          </section>
-
-          <section className="panel library-panel reader-library-panel">
-            <div className="library-toolbar">
-              <div>
-                <h2>Livros associados</h2>
-                <p>{assignedBooks.length} livro(s) na biblioteca individual</p>
-              </div>
-            </div>
-            <div className="table-wrap">
-              {loadingBooks ? (
-                <div className="empty-state">Carregando livros...</div>
-              ) : assignedBooks.length ? (
-                <table className="library-table">
-                  <thead>
-                    <tr><th>LIVRO</th><th>STATUS</th><th>AÇÕES</th></tr>
-                  </thead>
-                  <tbody>
-                    {assignedBooks.map(book => (
-                      <tr key={book.id}>
-                        <td>
-                          <div className="book-cell">
-                            <div className="book-cover cover-blue">{book.title.split(' ').slice(0, 2).map(word => word[0]).join('').toUpperCase()}</div>
-                            <div><strong>{book.title}</strong><small>{book.author}</small></div>
-                          </div>
-                        </td>
-                        <td><Status value={book.status === 'published' ? 'Publicado' : 'Processando'} /></td>
-                        <td>
-                          <div className="row-actions">
-                            <button type="button" title="Remover acesso" onClick={() => revokeBook(book)}>
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div className="empty-state">Este leitor ainda não possui livros associados à biblioteca.</div>
-              )}
-            </div>
-          </section>
-        </>
+            ) : (
+              <button type="button" className="reader-vip-grant" onClick={grantVip} disabled={saving}>
+                <Crown size={16} /> {saving ? 'Salvando...' : 'Ativar VIP'}
+              </button>
+            )}
+          </div>
+        </section>
       )}
       <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
     </div>
   )
 }
-
 // ======================================================
 // PÁGINAS AINDA EM DESENVOLVIMENTO
 // ======================================================
