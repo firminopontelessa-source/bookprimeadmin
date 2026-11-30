@@ -350,7 +350,6 @@ function AdminPanel({ onLogout, userEmail }) {
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
   const [categories, setCategories] = useState([])
-  const [categoriesLoading, setCategoriesLoading] = useState(true)
 
   const location = useLocation()
 
@@ -368,7 +367,6 @@ function AdminPanel({ onLogout, userEmail }) {
       } else {
         setCategories((data || []).map(item => item.name))
       }
-      setCategoriesLoading(false)
     }
 
     void loadCategories()
@@ -391,7 +389,7 @@ function AdminPanel({ onLogout, userEmail }) {
       if (removed.length === 1 && added.length === 1) {
         const slug = added[0]
           .normalize('NFD')
-          .replace(/[\\u0300-\\u036f]/g, '')
+          .replace(/[\u0300-\u036f]/g, '')
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
@@ -406,7 +404,7 @@ function AdminPanel({ onLogout, userEmail }) {
           name,
           slug: name
             .normalize('NFD')
-            .replace(/[\\u0300-\\u036f]/g, '')
+            .replace(/[\u0300-\u036f]/g, '')
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-|-$/g, '')
