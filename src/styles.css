@@ -2244,8 +2244,8 @@ tbody tr:hover {
 .reader-name-cell { display: flex; align-items: center; gap: 10px; min-width: 180px; }
 .reader-mini-avatar { display: grid; place-items: center; width: 31px; height: 31px; flex: 0 0 31px; color: #70b2ff; border: 1px solid rgba(49,136,255,.2); border-radius: 9px; background: rgba(49,136,255,.09); }
 .reader-name-cell strong { color: #e4edfc; font-size: 10px; }
-.reader-manage-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 11px; color: #a9d0ff; font-size: 10px; font-weight: 700; border: 1px solid rgba(49,136,255,.24); border-radius: 8px; background: rgba(49,136,255,.08); transition: .2s ease; }
-.reader-manage-button:hover, .reader-row-active .reader-manage-button { color: white; border-color: #398fff; background: rgba(49,136,255,.2); }
+.reader-manage-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 13px; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .01em; border: 1px solid #3287f4; border-radius: 9px; background: linear-gradient(135deg, #3188ff, #1764d8); box-shadow: 0 4px 14px rgba(49,136,255,.16); transition: .2s ease; white-space: nowrap; }
+.reader-manage-button:hover, .reader-row-active .reader-manage-button { color: #fff; border-color: #69adff; background: linear-gradient(135deg, #4597ff, #2375e8); box-shadow: 0 6px 18px rgba(49,136,255,.27); transform: translateY(-1px); }
 .reader-manage-button:disabled, .reader-refresh-button:disabled { opacity: .55; cursor: not-allowed; }
 .reader-row-active { background: rgba(49,136,255,.055); }
 @media (max-width: 620px) {
