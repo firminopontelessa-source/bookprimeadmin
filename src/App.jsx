@@ -1517,82 +1517,79 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 }
 
 // ======================================================
-// USUÁRIOS — ACESSO À BIBLIOTECA
+// USUÁRIOS — GESTÃO DE LEITORES E BIBLIOTECA
 // ======================================================
 
 function UsersPage({ onNotice }) {
-  const [email, setEmail] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [readers, setReaders] = useState([])
   const [reader, setReader] = useState(null)
   const [books, setBooks] = useState([])
   const [libraryIds, setLibraryIds] = useState([])
   const [selectedBookId, setSelectedBookId] = useState('')
+  const [loadingReaders, setLoadingReaders] = useState(true)
   const [loadingBooks, setLoadingBooks] = useState(true)
   const [searching, setSearching] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
+  const loadReaders = async () => {
+    setLoadingReaders(true)
+    setError('')
+    const { data, error: readersError } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, created_at')
+      .order('created_at', { ascending: false })
+      .range(0, 999)
+
+    if (readersError) {
+      setReaders([])
+      setError('Não foi possível carregar a lista de leitores: ' + readersError.message)
+    } else {
+      setReaders(data || [])
+    }
+    setLoadingReaders(false)
+  }
+
   useEffect(() => {
     let active = true
-
-    const loadBooks = async () => {
-      const { data, error: booksError } = await supabase
-        .from('books')
-        .select('id, title, author, status')
-        .order('title', { ascending: true })
-
+    const loadInitialData = async () => {
+      const [readersResult, booksResult] = await Promise.all([
+        supabase.from('profiles')
+          .select('id, full_name, email, created_at')
+          .order('created_at', { ascending: false })
+          .range(0, 999),
+        supabase.from('books')
+          .select('id, title, author, status')
+          .order('title', { ascending: true })
+      ])
       if (!active) return
-
-      if (booksError) {
-        setError('Não foi possível carregar o catálogo: ' + booksError.message)
+      if (readersResult.error) {
+        setError('Não foi possível carregar a lista de leitores: ' + readersResult.error.message)
+        setReaders([])
       } else {
-        setBooks(data || [])
+        setReaders(readersResult.data || [])
       }
-
+      if (booksResult.error) {
+        setError(previous => previous || ('Não foi possível carregar o catálogo: ' + booksResult.error.message))
+      } else {
+        setBooks(booksResult.data || [])
+      }
+      setLoadingReaders(false)
       setLoadingBooks(false)
     }
-
-    loadBooks()
-
-    return () => {
-      active = false
-    }
+    loadInitialData()
+    return () => { active = false }
   }, [])
 
-  const searchReader = async (event) => {
-    event.preventDefault()
+  const manageReader = async (profile) => {
+    setSearching(true)
     setError('')
     setMessage('')
     setReader(null)
     setLibraryIds([])
     setSelectedBookId('')
-
-    const cleanEmail = email.trim().toLowerCase()
-
-    if (!cleanEmail) {
-      setError('Informe o e-mail do leitor.')
-      return
-    }
-
-    setSearching(true)
-
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id, full_name, email, created_at')
-      .ilike('email', cleanEmail)
-      .maybeSingle()
-
-    if (profileError) {
-      setError('Não foi possível localizar o leitor: ' + profileError.message)
-      setSearching(false)
-      return
-    }
-
-    if (!profile) {
-      setMessage('Nenhum leitor encontrado com esse e-mail.')
-      setSearching(false)
-      return
-    }
 
     const { data: library, error: libraryError } = await supabase
       .from('user_library')
@@ -1610,10 +1607,53 @@ function UsersPage({ onNotice }) {
     setSearching(false)
   }
 
+  const searchReader = async (event) => {
+    event.preventDefault()
+    const term = searchTerm.trim()
+    setError('')
+    setMessage('')
+    if (!term) {
+      setError('Digite o nome ou o e-mail do leitor.')
+      return
+    }
+
+    setSearching(true)
+    const localMatch = readers.find(profile =>
+      (profile.email || '').toLowerCase() === term.toLowerCase() ||
+      (profile.full_name || '').toLowerCase().includes(term.toLowerCase())
+    )
+
+    let profile = localMatch || null
+    if (!profile) {
+      let query = supabase.from('profiles')
+        .select('id, full_name, email, created_at')
+      query = term.includes('@')
+        ? query.ilike('email', term.toLowerCase())
+        : query.ilike('full_name', '%' + term + '%')
+      const { data, error: profileError } = await query.limit(1).maybeSingle()
+      if (profileError) {
+        setError('Não foi possível localizar o leitor: ' + profileError.message)
+        setSearching(false)
+        return
+      }
+      profile = data
+    }
+
+    if (!profile) {
+      setMessage('Nenhum leitor encontrado com esse nome ou e-mail.')
+      setSearching(false)
+      return
+    }
+
+    if (!readers.some(item => item.id === profile.id)) {
+      setReaders(previous => [profile, ...previous])
+    }
+    await manageReader(profile)
+  }
+
   const grantBook = async (event) => {
     event.preventDefault()
     if (!reader || !selectedBookId) return
-
     if (libraryIds.includes(selectedBookId)) {
       setMessage('Este livro já está na biblioteca do leitor.')
       return
@@ -1622,13 +1662,9 @@ function UsersPage({ onNotice }) {
     setSaving(true)
     setError('')
     setMessage('')
-
     const { error: insertError } = await supabase
       .from('user_library')
-      .insert({
-        user_id: reader.id,
-        book_id: selectedBookId
-      })
+      .insert({ user_id: reader.id, book_id: selectedBookId })
 
     if (insertError) {
       if (insertError.code === '23505') {
@@ -1642,17 +1678,14 @@ function UsersPage({ onNotice }) {
       setMessage('Livro liberado na biblioteca do leitor com sucesso.')
       setSelectedBookId('')
     }
-
     setSaving(false)
   }
 
   const revokeBook = async (book) => {
     if (!reader) return
-    if (!window.confirm(`Remover "${book.title}" da biblioteca deste leitor?`)) return
-
+    if (!window.confirm('Remover "' + book.title + '" da biblioteca deste leitor?')) return
     setError('')
     setMessage('')
-
     const { error: deleteError } = await supabase
       .from('user_library')
       .delete()
@@ -1663,11 +1696,16 @@ function UsersPage({ onNotice }) {
       setError('Não foi possível remover o acesso: ' + deleteError.message)
       return
     }
-
     setLibraryIds(previous => previous.filter(id => id !== book.id))
     setMessage('Acesso ao livro removido da biblioteca do leitor.')
   }
 
+  const filteredReaders = readers.filter(profile => {
+    const term = searchTerm.trim().toLowerCase()
+    if (!term) return true
+    return (profile.full_name || '').toLowerCase().includes(term) ||
+      (profile.email || '').toLowerCase().includes(term)
+  })
   const assignedBooks = books.filter(book => libraryIds.includes(book.id))
   const availableBooks = books.filter(book =>
     book.status === 'published' && !libraryIds.includes(book.id)
@@ -1678,8 +1716,8 @@ function UsersPage({ onNotice }) {
       <div className="welcome-row">
         <div>
           <div className="eyebrow"><Users size={14} /> GESTÃO DE LEITORES</div>
-          <h1>Gerenciar usuários</h1>
-          <p>Localize um leitor pelo e-mail e controle os livros disponíveis na biblioteca dele.</p>
+          <h1>Gestão de leitores</h1>
+          <p>Consulte os cadastros e gerencie os livros associados à biblioteca de cada leitor.</p>
         </div>
       </div>
 
@@ -1688,18 +1726,17 @@ function UsersPage({ onNotice }) {
           <div className="form-section-icon"><Search size={17} /></div>
           <div>
             <h2>Localizar leitor</h2>
-            <p>Digite o e-mail usado no cadastro do BOOK PRIME.</p>
+            <p>Pesquise pelo nome ou pelo e-mail cadastrado no BOOK PRIME.</p>
           </div>
         </div>
-
         <form className="reader-search-form" onSubmit={searchReader}>
           <label className="field">
-            <span>E-mail do leitor</span>
+            <span>Nome ou e-mail do leitor</span>
             <input
-              type="email"
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              placeholder="leitor@exemplo.com"
+              type="search"
+              value={searchTerm}
+              onChange={event => setSearchTerm(event.target.value)}
+              placeholder="Digite o nome ou leitor@gmail.com"
               autoComplete="off"
               required
             />
@@ -1709,9 +1746,59 @@ function UsersPage({ onNotice }) {
             {searching ? 'Buscando...' : 'Buscar leitor'}
           </button>
         </form>
+        {error && <div className="reader-feedback reader-feedback-error" role="alert">{error}</div>}
+        {message && <div className="reader-feedback" role="status">{message}</div>}
+      </section>
 
-        {error && <div className="reader-feedback reader-feedback-error">{error}</div>}
-        {message && <div className="reader-feedback">{message}</div>}
+      <section className="panel library-panel reader-list-panel">
+        <div className="library-toolbar">
+          <div>
+            <h2>Todos os leitores</h2>
+            <p>{loadingReaders ? 'Carregando cadastros...' : readers.length + ' leitor(es) cadastrado(s)'}</p>
+          </div>
+          <button type="button" className="outline-button reader-refresh-button" onClick={loadReaders} disabled={loadingReaders}>
+            <Activity size={14} /> Atualizar lista
+          </button>
+        </div>
+        <div className="table-wrap">
+          {loadingReaders ? (
+            <div className="empty-state">Carregando leitores...</div>
+          ) : readers.length === 0 ? (
+            <div className="empty-state">Nenhum leitor cadastrado foi encontrado.</div>
+          ) : filteredReaders.length === 0 ? (
+            <div className="empty-state">Nenhum leitor corresponde à pesquisa.</div>
+          ) : (
+            <table className="library-table reader-table">
+              <thead>
+                <tr>
+                  <th>LEITOR</th>
+                  <th>E-MAIL</th>
+                  <th>DATA DE CADASTRO</th>
+                  <th>AÇÃO</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReaders.map(profile => (
+                  <tr key={profile.id} className={reader?.id === profile.id ? 'reader-row-active' : ''}>
+                    <td>
+                      <div className="reader-name-cell">
+                        <div className="reader-mini-avatar"><Users size={15} /></div>
+                        <strong>{profile.full_name || 'Nome não informado'}</strong>
+                      </div>
+                    </td>
+                    <td>{profile.email || 'E-mail não informado'}</td>
+                    <td>{profile.created_at ? new Date(profile.created_at).toLocaleDateString('pt-BR') : '—'}</td>
+                    <td>
+                      <button type="button" className="reader-manage-button" onClick={() => manageReader(profile)} disabled={searching}>
+                        <Users size={14} /> Gerenciar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </section>
 
       {reader && (
@@ -1719,25 +1806,24 @@ function UsersPage({ onNotice }) {
           <section className="panel reader-profile-panel">
             <div className="reader-profile-avatar"><Users size={20} /></div>
             <div className="reader-profile-info">
-              <span className="reader-overline">LEITOR ENCONTRADO</span>
+              <span className="reader-overline">LEITOR SELECIONADO</span>
               <h2>{reader.full_name || 'Nome não informado'}</h2>
               <p>{reader.email}</p>
             </div>
             <div className="reader-library-count">
               <strong>{libraryIds.length}</strong>
-              <span>livro(s) liberado(s)</span>
+              <span>livro(s) associado(s)</span>
             </div>
           </section>
 
           <section className="panel reader-grant-panel">
             <div className="panel-heading">
               <div>
-                <h2>Liberar livro</h2>
-                <p>Escolha um título publicado para adicionar à biblioteca deste leitor.</p>
+                <h2>Biblioteca do leitor</h2>
+                <p>Associe um título publicado à biblioteca individual deste leitor.</p>
               </div>
               <div className="form-section-icon"><BookOpen size={17} /></div>
             </div>
-
             <form className="reader-grant-form" onSubmit={grantBook}>
               <label className="field">
                 <span>Livro disponível</span>
@@ -1747,18 +1833,15 @@ function UsersPage({ onNotice }) {
                   disabled={loadingBooks || availableBooks.length === 0}
                 >
                   <option value="">
-                    {loadingBooks ? 'Carregando catálogo...' : availableBooks.length ? 'Selecione um livro' : 'Nenhum livro disponível para liberar'}
+                    {loadingBooks ? 'Carregando catálogo...' : availableBooks.length ? 'Selecione um livro' : 'Nenhum livro disponível para associar'}
                   </option>
                   {availableBooks.map(book => (
-                    <option key={book.id} value={book.id}>
-                      {book.title} — {book.author}
-                    </option>
+                    <option key={book.id} value={book.id}>{book.title} — {book.author}</option>
                   ))}
                 </select>
               </label>
               <button className="primary-button" type="submit" disabled={!selectedBookId || saving}>
-                <Plus size={16} />
-                {saving ? 'Liberando...' : 'Liberar acesso'}
+                <Plus size={16} /> {saving ? 'Salvando...' : 'Adicionar à biblioteca'}
               </button>
             </form>
           </section>
@@ -1766,23 +1849,17 @@ function UsersPage({ onNotice }) {
           <section className="panel library-panel reader-library-panel">
             <div className="library-toolbar">
               <div>
-                <h2>Biblioteca deste leitor</h2>
-                <p>{assignedBooks.length} livro(s) com acesso concedido</p>
+                <h2>Livros associados</h2>
+                <p>{assignedBooks.length} livro(s) na biblioteca individual</p>
               </div>
             </div>
-
             <div className="table-wrap">
               {loadingBooks ? (
                 <div className="empty-state">Carregando livros...</div>
               ) : assignedBooks.length ? (
                 <table className="library-table">
                   <thead>
-                    <tr>
-                      <th>LIVRO</th>
-                      <th>CATEGORIA</th>
-                      <th>STATUS</th>
-                      <th>AÇÕES</th>
-                    </tr>
+                    <tr><th>LIVRO</th><th>STATUS</th><th>AÇÕES</th></tr>
                   </thead>
                   <tbody>
                     {assignedBooks.map(book => (
@@ -1790,17 +1867,13 @@ function UsersPage({ onNotice }) {
                         <td>
                           <div className="book-cell">
                             <div className="book-cover cover-blue">{book.title.split(' ').slice(0, 2).map(word => word[0]).join('').toUpperCase()}</div>
-                            <div>
-                              <strong>{book.title}</strong>
-                              <small>{book.author}</small>
-                            </div>
+                            <div><strong>{book.title}</strong><small>{book.author}</small></div>
                           </div>
                         </td>
-                        <td><span className="category-pill">{'—'}</span></td>
                         <td><Status value={book.status === 'published' ? 'Publicado' : 'Processando'} /></td>
                         <td>
                           <div className="row-actions">
-                            <button title="Remover acesso" onClick={() => revokeBook(book)}>
+                            <button type="button" title="Remover acesso" onClick={() => revokeBook(book)}>
                               <Trash2 size={15} />
                             </button>
                           </div>
@@ -1810,13 +1883,12 @@ function UsersPage({ onNotice }) {
                   </tbody>
                 </table>
               ) : (
-                <div className="empty-state">Este leitor ainda não possui livros liberados.</div>
+                <div className="empty-state">Este leitor ainda não possui livros associados à biblioteca.</div>
               )}
             </div>
           </section>
         </>
       )}
-
       <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
     </div>
   )
