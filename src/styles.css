@@ -2431,3 +2431,30 @@ tbody tr:hover {
   .reader-vip-actions { width: 100%; }
   .reader-vip-actions button { width: 100%; }
 }
+
+
+/* NÍVEL DE ACESSO DOS LIVROS */
+.field-hint {
+  display: block;
+  margin-top: 7px;
+  color: #8294ad;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.access-level-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 4px 9px;
+  color: #b9d8ff;
+  font-size: 9px;
+  font-weight: 800;
+  border: 1px solid rgba(49, 136, 255, .22);
+  border-radius: 7px;
+  background: rgba(49, 136, 255, .09);
+  white-space: nowrap;
+}
+.access-vip_monthly { color: #a9c9ff; border-color: rgba(75, 145, 255, .25); background: rgba(49, 136, 255, .1); }
+.access-vip_annual { color: #c4b6ff; border-color: rgba(155, 131, 255, .28); background: rgba(155, 131, 255, .1); }
+.access-vip_lifetime { color: #83e5c0; border-color: rgba(53, 212, 154, .25); background: rgba(53, 212, 154, .09); }
