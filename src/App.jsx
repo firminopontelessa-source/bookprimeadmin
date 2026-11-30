@@ -29,6 +29,7 @@ const navMain = [
   { label: 'Uploads', icon: CloudUpload, to: '/uploads' },
   { label: 'Categorias', icon: Tags, to: '/categorias' },
   { label: 'Usuários', icon: Users, to: '/usuarios' },
+  { label: 'Notificações', icon: Bell, to: '/notificacoes' },
   { label: 'Apoiadores', icon: Crown, to: '/vip', vip: true },
 ]
 
@@ -605,6 +606,11 @@ function AdminPanel({ onLogout, userEmail }) {
           />
 
           <Route path="/usuarios" element={<UsersPage onNotice={setNotice} />} />
+
+          <Route
+            path="/notificacoes"
+            element={<NotificationAdminPage onNotice={setNotice} />}
+          />
 
           <Route path="*" element={<ComingSoon active={active} />} />
         </Routes>
@@ -1856,6 +1862,280 @@ function UsersPage() {
     </div>
   )
 }
+
+function NotificationAdminPage({ onNotice }) {
+  const [title, setTitle] = useState('')
+  const [message, setMessage] = useState('')
+  const [type, setType] = useState('info')
+  const [link, setLink] = useState('')
+  const [audience, setAudience] = useState('all')
+  const [recipientId, setRecipientId] = useState('')
+  const [readers, setReaders] = useState([])
+  const [history, setHistory] = useState([])
+  const [loadingReaders, setLoadingReaders] = useState(true)
+  const [loadingHistory, setLoadingHistory] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [error, setError] = useState('')
+
+  const loadReaders = async () => {
+    setLoadingReaders(true)
+    const { data, error: readersError } = await supabase
+      .from('profiles')
+      .select('id, full_name, email')
+      .order('full_name', { ascending: true })
+      .range(0, 999)
+
+    if (readersError) {
+      setError('Não foi possível carregar os leitores: ' + readersError.message)
+    } else {
+      setReaders(data || [])
+    }
+    setLoadingReaders(false)
+  }
+
+  const loadHistory = async () => {
+    setLoadingHistory(true)
+    const { data, error: historyError } = await supabase
+      .from('notifications')
+      .select('id, title, message, type, link, recipient_user_id, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20)
+
+    if (historyError) {
+      setError('Não foi possível carregar o histórico: ' + historyError.message)
+    } else {
+      setHistory(data || [])
+    }
+    setLoadingHistory(false)
+  }
+
+  useEffect(() => {
+    void loadReaders()
+    void loadHistory()
+  }, [])
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setFeedback('')
+    setError('')
+
+    const cleanTitle = title.trim()
+    const cleanMessage = message.trim()
+
+    if (!cleanTitle || !cleanMessage) {
+      setError('Preencha o título e a mensagem.')
+      return
+    }
+    if (audience === 'specific' && !recipientId) {
+      setError('Selecione o leitor que receberá a notificação.')
+      return
+    }
+
+    setSending(true)
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser()
+      if (authError || !authData?.user) {
+        throw new Error('Sua sessão administrativa expirou. Entre novamente.')
+      }
+
+      const { error: insertError } = await supabase
+        .from('notifications')
+        .insert({
+          title: cleanTitle,
+          message: cleanMessage,
+          type,
+          link: link.trim() || null,
+          recipient_user_id: audience === 'all' ? null : recipientId,
+          created_by: authData.user.id
+        })
+
+      if (insertError) throw insertError
+
+      setTitle('')
+      setMessage('')
+      setLink('')
+      setType('info')
+      setAudience('all')
+      setRecipientId('')
+      setFeedback(
+        audience === 'all'
+          ? 'Notificação enviada para todos os leitores.'
+          : 'Notificação enviada para o leitor selecionado.'
+      )
+      await loadHistory()
+    } catch (sendError) {
+      console.error('Erro ao enviar notificação:', sendError)
+      setError(sendError?.message || 'Não foi possível enviar a notificação.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const typeLabels = {
+    info: 'Informativo',
+    book: 'Novo livro',
+    vip: 'Apoiadores',
+    system: 'Sistema',
+    promotion: 'Promoção'
+  }
+
+  return (
+    <div className="content notification-admin-page">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Bell size={14} /> COMUNICAÇÃO COM LEITORES</div>
+          <h1>Central de notificações</h1>
+          <p>Envie avisos que aparecerão no sininho do site BOOK PRIME.</p>
+        </div>
+      </div>
+
+      <section className="panel notification-compose-panel">
+        <div className="form-section-title">
+          <div className="form-section-icon"><Bell size={17} /></div>
+          <div>
+            <h2>Nova notificação</h2>
+            <p>Os avisos são exibidos dentro do site. Nenhum e-mail será enviado.</p>
+          </div>
+        </div>
+
+        {feedback && <div className="notification-feedback" role="status">{feedback}</div>}
+        {error && <div className="reader-feedback reader-feedback-error" role="alert">{error}</div>}
+
+        <form onSubmit={submit}>
+          <div className="form-grid">
+            <label className="field full">
+              <span>Título da notificação <b>*</b></span>
+              <input
+                value={title}
+                onChange={event => setTitle(event.target.value)}
+                maxLength={120}
+                placeholder="Ex.: Novo livro disponível na biblioteca"
+                required
+              />
+            </label>
+
+            <label className="field full">
+              <span>Mensagem <b>*</b></span>
+              <textarea
+                value={message}
+                onChange={event => setMessage(event.target.value)}
+                maxLength={2000}
+                rows={4}
+                placeholder="Escreva o aviso que os leitores verão..."
+                required
+              />
+            </label>
+
+            <label className="field">
+              <span>Tipo de notificação</span>
+              <select value={type} onChange={event => setType(event.target.value)}>
+                <option value="info">Informativo</option>
+                <option value="book">Novo livro</option>
+                <option value="vip">Apoiadores</option>
+                <option value="system">Sistema</option>
+                <option value="promotion">Promoção</option>
+              </select>
+            </label>
+
+            <label className="field">
+              <span>Enviar para</span>
+              <select value={audience} onChange={event => setAudience(event.target.value)}>
+                <option value="all">Todos os leitores</option>
+                <option value="specific">Um leitor específico</option>
+              </select>
+            </label>
+
+            {audience === 'specific' && (
+              <label className="field full">
+                <span>Selecionar leitor <b>*</b></span>
+                <select
+                  value={recipientId}
+                  onChange={event => setRecipientId(event.target.value)}
+                  required
+                  disabled={loadingReaders}
+                >
+                  <option value="">
+                    {loadingReaders ? 'Carregando leitores...' : 'Escolha um leitor'}
+                  </option>
+                  {readers.map(reader => (
+                    <option key={reader.id} value={reader.id}>
+                      {(reader.full_name || 'Leitor') + (reader.email ? ' — ' + reader.email : '')}
+                    </option>
+                  ))}
+                </select>
+                {!loadingReaders && readers.length === 0 && (
+                  <small className="field-hint">Nenhum leitor foi encontrado no cadastro.</small>
+                )}
+              </label>
+            )}
+
+            <label className="field full">
+              <span>Link de destino (opcional)</span>
+              <input
+                value={link}
+                onChange={event => setLink(event.target.value)}
+                maxLength={2048}
+                placeholder="/livros ou /minha-conta"
+              />
+              <small className="field-hint">Ao tocar na notificação, o leitor poderá abrir esta página do site.</small>
+            </label>
+          </div>
+
+          <div className="form-actions">
+            <button className="primary-button" type="submit" disabled={sending}>
+              <Bell size={16} />
+              {sending ? 'Enviando...' : 'Enviar notificação'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel notification-history-panel">
+        <div className="library-toolbar">
+          <div>
+            <h2>Notificações recentes</h2>
+            <p>Últimos 20 avisos enviados pelo painel.</p>
+          </div>
+          <button
+            type="button"
+            className="outline-button"
+            onClick={loadHistory}
+            disabled={loadingHistory}
+          >
+            <Activity size={14} /> Atualizar
+          </button>
+        </div>
+
+        {loadingHistory ? (
+          <div className="empty-state">Carregando histórico...</div>
+        ) : history.length === 0 ? (
+          <div className="empty-state">Nenhuma notificação enviada ainda.</div>
+        ) : (
+          <div className="notification-admin-list">
+            {history.map(item => (
+              <article className="notification-admin-item" key={item.id}>
+                <div className="notification-admin-icon"><Bell size={17} /></div>
+                <div className="notification-admin-copy">
+                  <div className="notification-admin-meta">
+                    <span>{typeLabels[item.type] || 'Notificação'}</span>
+                    <time>{item.created_at ? new Date(item.created_at).toLocaleString('pt-BR') : ''}</time>
+                  </div>
+                  <strong>{item.title}</strong>
+                  <p>{item.message}</p>
+                  <small>{item.recipient_user_id ? 'Leitor específico' : 'Todos os leitores'}</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
+}
+
 // ======================================================
 // PÁGINAS AINDA EM DESENVOLVIMENTO
 // ======================================================
