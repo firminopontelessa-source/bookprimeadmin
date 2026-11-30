@@ -118,6 +118,7 @@ function mapBookFromDatabase(book) {
     author: book.author,
     category: book.genre || '',
     description: book.synopsis || '',
+    accessLevel: book.access_level || 'public',
     status: book.status === 'published' ? 'Publicado' : 'Processando',
     cover_url: book.cover_url,
     file_url: book.file_url,
@@ -138,6 +139,7 @@ function mapBookToDatabase(book) {
     author: book.author.trim(),
     genre: book.category,
     synopsis: book.description.trim(),
+    access_level: book.accessLevel || 'public',
     status: book.status === 'Publicado' ? 'published' : 'processing'
   }
 }
@@ -1041,6 +1043,7 @@ function BooksPage({ query, categories, onNotice }) {
                     <th>LIVRO</th>
                     <th>CATEGORIA</th>
                     <th>STATUS</th>
+                    <th>ACESSO</th>
                     <th>LEITURAS</th>
                     <th>AÇÕES</th>
                   </tr>
@@ -1051,6 +1054,7 @@ function BooksPage({ query, categories, onNotice }) {
                       <td><BookCell book={book} /></td>
                       <td><span className="category-pill">{book.category || '—'}</span></td>
                       <td><Status value={book.status} /></td>
+                      <td><AccessLevelBadge value={book.accessLevel} /></td>
                       <td className="reads">{book.reads}</td>
                       <td>
                         <div className="row-actions">
@@ -1104,6 +1108,7 @@ function BookForm({ categories, onNotice }) {
     author: '',
     category: '',
     status: 'Publicado',
+    accessLevel: 'public',
     description: ''
   })
 
@@ -1132,6 +1137,7 @@ function BookForm({ categories, onNotice }) {
         author: data.author || '',
         category: data.genre || '',
         status: data.status === 'published' ? 'Publicado' : 'Processando',
+        accessLevel: data.access_level || 'public',
         description: data.synopsis || ''
       })
 
@@ -1269,6 +1275,17 @@ function BookForm({ categories, onNotice }) {
               <option>Publicado</option>
               <option>Processando</option>
             </select>
+          </label>
+
+          <label className="field full">
+            <span>Nível de acesso</span>
+            <select value={form.accessLevel} onChange={e => change('accessLevel', e.target.value)}>
+              <option value="public">Público — todos os usuários</option>
+              <option value="vip_monthly">VIP Mensal — Mensal, Anual e Vitalício</option>
+              <option value="vip_annual">VIP Anual — Anual e Vitalício</option>
+              <option value="vip_lifetime">VIP Vitalício — somente Vitalício</option>
+            </select>
+            <small className="field-hint">O nível escolhido será validado pelo servidor antes de liberar o arquivo do livro.</small>
           </label>
 
           <label className="field full">
@@ -1894,6 +1911,16 @@ function BookCell({ book }) {
       </div>
     </div>
   )
+}
+
+function AccessLevelBadge({ value }) {
+  const labels = {
+    public: 'Público',
+    vip_monthly: 'VIP Mensal',
+    vip_annual: 'VIP Anual',
+    vip_lifetime: 'VIP Vitalício'
+  }
+  return <span className={`access-level-badge access-${value || 'public'}`}>{labels[value] || labels.public}</span>
 }
 
 function Status({ value }) {
