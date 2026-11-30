@@ -1281,9 +1281,9 @@ function BookForm({ categories, onNotice }) {
             <span>Nível de acesso</span>
             <select value={form.accessLevel} onChange={e => change('accessLevel', e.target.value)}>
               <option value="public">Público — todos os usuários</option>
-              <option value="vip_monthly">Apoiador Mensal — Mensal, Anual e Vitalício</option>
-              <option value="vip_annual">Apoiador Anual — Anual e Vitalício</option>
-              <option value="vip_lifetime">Apoiador Vitalício — somente Vitalício</option>
+              <option value="vip_monthly">Apoiador Nível Leitor — Mensal, Anual e Vitalício</option>
+              <option value="vip_annual">Apoiador Nível Duque/Duquesa — Anual e Vitalício</option>
+              <option value="vip_lifetime">Apoiador Nível Deus — somente Vitalício</option>
             </select>
             <small className="field-hint">O nível escolhido será validado pelo servidor antes de liberar o arquivo do livro.</small>
           </label>
@@ -1916,9 +1916,9 @@ function BookCell({ book }) {
 function AccessLevelBadge({ value }) {
   const labels = {
     public: 'Público',
-    vip_monthly: 'Apoiador Mensal',
-    vip_annual: 'Apoiador Anual',
-    vip_lifetime: 'Apoiador Vitalício'
+    vip_monthly: 'Apoiador Nível Leitor',
+    vip_annual: 'Apoiador Nível Duque/Duquesa',
+    vip_lifetime: 'Apoiador Nível Deus'
   }
   return <span className={`access-level-badge access-${value || 'public'}`}>{labels[value] || labels.public}</span>
 }
