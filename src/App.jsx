@@ -1303,6 +1303,8 @@ function BookForm({ categories, onNotice }) {
 function CategoriesPage({ categories, onSave, onNotice }) {
   const [name, setName] = useState('')
   const [editingCategory, setEditingCategory] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState('')
 
   const resetForm = () => {
     setName('')
@@ -1311,6 +1313,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 
   const submit = async (e) => {
     e.preventDefault()
+    if (saving) return
 
     const cleanName = name.trim()
 
@@ -1329,20 +1332,36 @@ function CategoriesPage({ categories, onSave, onNotice }) {
       return
     }
 
-    if (editingCategory) {
-      const next = categories.map(item =>
-        item === editingCategory ? cleanName : item
-      )
-      const saved = await onSave(next)
-      if (!saved) return
-      onNotice('Categoria atualizada com sucesso.')
-    } else {
-      const saved = await onSave([...categories, cleanName])
-      if (!saved) return
-      onNotice('Categoria adicionada com sucesso.')
+    setSaving(true)
+    setFeedback('')
+    try {
+      if (editingCategory) {
+        const next = categories.map(item =>
+          item === editingCategory ? cleanName : item
+        )
+        const saved = await onSave(next)
+        if (!saved) {
+          setFeedback('Não foi possível atualizar. Verifique a mensagem do painel e tente novamente.')
+          return
+        }
+        setFeedback('Categoria atualizada com sucesso.')
+        onNotice('Categoria atualizada com sucesso.')
+      } else {
+        const saved = await onSave([...categories, cleanName])
+        if (!saved) {
+          setFeedback('Não foi possível adicionar a categoria. Verifique a mensagem do painel.')
+          return
+        }
+        setFeedback('Categoria adicionada com sucesso.')
+        onNotice('Categoria adicionada com sucesso.')
+      }
+      resetForm()
+    } catch (error) {
+      console.error('Falha ao salvar categoria:', error)
+      setFeedback(error?.message || 'Erro inesperado ao salvar a categoria.')
+    } finally {
+      setSaving(false)
     }
-
-    resetForm()
   }
 
   const edit = (category) => {
@@ -1351,6 +1370,10 @@ function CategoriesPage({ categories, onSave, onNotice }) {
   }
 
   const remove = async (category) => {
+    if (saving) return
+    setSaving(true)
+    setFeedback('')
+    try {
     const { data: categoryRow, error: categoryLookupError } = await supabase
       .from('categories')
       .select('id')
@@ -1388,7 +1411,14 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 
     if (editingCategory === category) resetForm()
 
+    setFeedback('Categoria excluída com sucesso.')
     onNotice('Categoria excluída com sucesso.')
+    } catch (error) {
+      console.error('Falha ao excluir categoria:', error)
+      setFeedback(error?.message || 'Erro inesperado ao excluir a categoria.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -1410,6 +1440,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
           </div>
         </div>
 
+        {feedback && <div className="global-notice" role="status">{feedback}</div>}
         <form onSubmit={submit}>
           <div className="form-grid">
             <label className="field full">
@@ -1424,9 +1455,9 @@ function CategoriesPage({ categories, onSave, onNotice }) {
                 Cancelar edição
               </button>
             )}
-            <button className="primary-button" type="submit">
+            <button className="primary-button" type="submit" disabled={saving}>
               {editingCategory ? <Save size={16} /> : <Plus size={17} />}
-              {editingCategory ? 'Salvar categoria' : 'Adicionar categoria'}
+              {saving ? 'Salvando...' : editingCategory ? 'Salvar categoria' : 'Adicionar categoria'}
             </button>
           </div>
         </form>
@@ -1461,10 +1492,10 @@ function CategoriesPage({ categories, onSave, onNotice }) {
                   <td>{String(index + 1).padStart(2, '0')}</td>
                   <td>
                     <div className="row-actions">
-                      <button title="Editar categoria" onClick={() => edit(category)}>
+                      <button type="button" title="Editar categoria" disabled={saving} onClick={() => edit(category)}>
                         <Pencil size={15} />
                       </button>
-                      <button title="Excluir categoria" onClick={() => remove(category)}>
+                      <button type="button" title="Excluir categoria" disabled={saving} onClick={() => remove(category)}>
                         <Trash2 size={15} />
                       </button>
                     </div>
