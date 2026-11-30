@@ -1523,6 +1523,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 function UsersPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [readers, setReaders] = useState([])
+  const [vipReaderIds, setVipReaderIds] = useState([])
   const [reader, setReader] = useState(null)
   const [vipSubscription, setVipSubscription] = useState(null)
   const [loadingReaders, setLoadingReaders] = useState(true)
@@ -1530,6 +1531,24 @@ function UsersPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  const loadVipReaderIds = async () => {
+    const { data, error } = await supabase
+      .from('vip_subscriptions')
+      .select('user_id, expires_at')
+      .eq('status', 'active')
+      .range(0, 999)
+
+    if (error) {
+      console.error('Erro ao consultar leitores VIP:', error.message)
+      return
+    }
+
+    const now = Date.now()
+    setVipReaderIds((data || [])
+      .filter(item => !item.expires_at || new Date(item.expires_at).getTime() > now)
+      .map(item => item.user_id))
+  }
 
   const loadReaders = async () => {
     setLoadingReaders(true)
@@ -1546,6 +1565,7 @@ function UsersPage() {
     } else {
       setReaders(data || [])
     }
+    await loadVipReaderIds()
     setLoadingReaders(false)
   }
 
@@ -1564,6 +1584,8 @@ function UsersPage() {
       } else {
         setReaders(data || [])
       }
+      await loadVipReaderIds()
+      if (!active) return
       setLoadingReaders(false)
     }
     loadInitialData()
@@ -1762,6 +1784,15 @@ function UsersPage() {
                       <div className="reader-name-cell">
                         <div className="reader-mini-avatar"><Users size={15} /></div>
                         <strong>{profile.full_name || profile.email || 'Leitor'}</strong>
+                        {vipReaderIds.includes(profile.id) && (
+                          <span
+                            title="VIP ativo"
+                            aria-label="VIP ativo"
+                            style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 8, color: '#55a5ff', verticalAlign: 'middle' }}
+                          >
+                            <Crown size={15} fill="currentColor" />
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>{profile.email || '—'}</td>
