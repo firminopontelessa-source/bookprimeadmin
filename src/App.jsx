@@ -37,16 +37,6 @@ const navSystem = [
   { label: 'Configurações', icon: Settings, to: '/configuracoes' },
 ]
 
-const initialCategories = [
-  'Estratégia',
-  'Filosofia',
-  'Literatura',
-  'História',
-  'Desenvolvimento pessoal',
-  'Ciência',
-  'Biografia',
-]
-
 const initialBooks = [
   {
     id: '1',
@@ -149,15 +139,6 @@ function mapBookToDatabase(book) {
     genre: book.category,
     synopsis: book.description.trim(),
     status: book.status === 'Publicado' ? 'published' : 'processing'
-  }
-}
-
-function readCategories() {
-  try {
-    const saved = localStorage.getItem('book-prime-admin-categories')
-    return saved ? JSON.parse(saved) : initialCategories
-  } catch {
-    return initialCategories
   }
 }
 
@@ -368,9 +349,31 @@ function AdminPanel({ onLogout, userEmail }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
-  const [categories, setCategories] = useState(readCategories)
+  const [categories, setCategories] = useState([])
+  const [categoriesLoading, setCategoriesLoading] = useState(true)
 
   const location = useLocation()
+
+  useEffect(() => {
+    let active = true
+    const loadCategories = async () => {
+      const { data, error } = await supabase
+        .from('categories')
+        .select('id,name,slug')
+        .order('name')
+
+      if (!active) return
+      if (error) {
+        setNotice('Não foi possível carregar as categorias do banco de dados.')
+      } else {
+        setCategories((data || []).map(item => item.name))
+      }
+      setCategoriesLoading(false)
+    }
+
+    void loadCategories()
+    return () => { active = false }
+  }, [])
 
   const active = navMain.concat(navSystem).find(
     item => item.to === location.pathname
@@ -380,12 +383,51 @@ function AdminPanel({ onLogout, userEmail }) {
       : 'Dashboard'
   )
 
-  const saveCategories = (next) => {
-    setCategories(next)
-    localStorage.setItem(
-      'book-prime-admin-categories',
-      JSON.stringify(next)
-    )
+  const saveCategories = async (next) => {
+    const removed = categories.filter(item => !next.includes(item))
+    const added = next.filter(item => !categories.includes(item))
+
+    try {
+      if (removed.length === 1 && added.length === 1) {
+        const slug = added[0]
+          .normalize('NFD')
+          .replace(/[\\u0300-\\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+
+        const { error } = await supabase
+          .from('categories')
+          .update({ name: added[0], slug })
+          .eq('name', removed[0])
+        if (error) throw error
+      } else if (added.length > 0) {
+        const rows = added.map(name => ({
+          name,
+          slug: name
+            .normalize('NFD')
+            .replace(/[\\u0300-\\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+        }))
+        const { error } = await supabase.from('categories').insert(rows)
+        if (error) throw error
+      } else if (removed.length > 0) {
+        const { error } = await supabase
+          .from('categories')
+          .delete()
+          .in('name', removed)
+        if (error) throw error
+      }
+
+      setCategories(next)
+      return true
+    } catch (error) {
+      console.error('Erro ao salvar categorias:', error)
+      setNotice('Não foi possível salvar a categoria no banco de dados.')
+      return false
+    }
   }
 
   const nav = (items) => items.map(({ label, icon: Icon, to, vip }) => (
@@ -1269,7 +1311,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
     setEditingCategory(null)
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
 
     const cleanName = name.trim()
@@ -1293,10 +1335,12 @@ function CategoriesPage({ categories, onSave, onNotice }) {
       const next = categories.map(item =>
         item === editingCategory ? cleanName : item
       )
-      onSave(next)
+      const saved = await onSave(next)
+      if (!saved) return
       onNotice('Categoria atualizada com sucesso.')
     } else {
-      onSave([...categories, cleanName])
+      const saved = await onSave([...categories, cleanName])
+      if (!saved) return
       onNotice('Categoria adicionada com sucesso.')
     }
 
@@ -1309,11 +1353,23 @@ function CategoriesPage({ categories, onSave, onNotice }) {
   }
 
   const remove = async (category) => {
-    const { data, error } = await supabase
-      .from('books')
+    const { data: categoryRow, error: categoryLookupError } = await supabase
+      .from('categories')
       .select('id')
-      .eq('genre', category)
-      .limit(1)
+      .eq('name', category)
+      .maybeSingle()
+
+    if (categoryLookupError) {
+      onNotice('Não foi possível verificar os livros dessa categoria.')
+      return
+    }
+
+    let booksQuery = supabase.from('books').select('id').eq('genre', category)
+    if (categoryRow?.id) {
+      booksQuery = supabase.from('books').select('id')
+        .or(`genre.eq.${category},category_id.eq.${categoryRow.id}`)
+    }
+    const { data, error } = await booksQuery.limit(1)
 
     if (error) {
       onNotice('Não foi possível verificar os livros dessa categoria.')
@@ -1329,7 +1385,8 @@ function CategoriesPage({ categories, onSave, onNotice }) {
       return
     }
 
-    onSave(categories.filter(item => item !== category))
+    const saved = await onSave(categories.filter(item => item !== category))
+    if (!saved) return
 
     if (editingCategory === category) resetForm()
 
