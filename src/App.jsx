@@ -29,7 +29,7 @@ const navMain = [
   { label: 'Uploads', icon: CloudUpload, to: '/uploads' },
   { label: 'Categorias', icon: Tags, to: '/categorias' },
   { label: 'Usuários', icon: Users, to: '/usuarios' },
-  { label: 'Gerenciar VIP', icon: Crown, to: '/vip', vip: true },
+  { label: 'Apoiadores', icon: Crown, to: '/vip', vip: true },
 ]
 
 const navSystem = [
@@ -89,7 +89,7 @@ const activity = [
   },
   {
     icon: Crown,
-    title: 'Acesso VIP ativado',
+    title: 'Apoiador ativado',
     detail: 'contato@exemplo.com · há 38 min',
     tone: 'gold'
   },
@@ -720,7 +720,7 @@ function Dashboard({ onNotice }) {
         />
         <Stat
           icon={Crown}
-          label="Membros VIP"
+          label="Apoiadores"
           value="—"
           change="Em breve"
           detail="Dados ainda não integrados"
@@ -1281,9 +1281,9 @@ function BookForm({ categories, onNotice }) {
             <span>Nível de acesso</span>
             <select value={form.accessLevel} onChange={e => change('accessLevel', e.target.value)}>
               <option value="public">Público — todos os usuários</option>
-              <option value="vip_monthly">VIP Mensal — Mensal, Anual e Vitalício</option>
-              <option value="vip_annual">VIP Anual — Anual e Vitalício</option>
-              <option value="vip_lifetime">VIP Vitalício — somente Vitalício</option>
+              <option value="vip_monthly">Apoiador Mensal — Mensal, Anual e Vitalício</option>
+              <option value="vip_annual">Apoiador Anual — Anual e Vitalício</option>
+              <option value="vip_lifetime">Apoiador Vitalício — somente Vitalício</option>
             </select>
             <small className="field-hint">O nível escolhido será validado pelo servidor antes de liberar o arquivo do livro.</small>
           </label>
@@ -1557,7 +1557,7 @@ function UsersPage() {
       .range(0, 999)
 
     if (error) {
-      console.error('Erro ao consultar leitores VIP:', error.message)
+      console.error('Erro ao consultar apoiadores:', error.message)
       return
     }
 
@@ -1625,7 +1625,7 @@ function UsersPage() {
       .limit(1)
 
     if (vipError) {
-      setError('Leitor localizado, mas não foi possível consultar o VIP: ' + vipError.message)
+      setError('Leitor localizado, mas não foi possível consultar o apoio: ' + vipError.message)
       setSearching(false)
       return
     }
@@ -1697,17 +1697,17 @@ function UsersPage() {
       .single()
 
     if (insertError) {
-      setError('Não foi possível ativar o VIP: ' + insertError.message)
+      setError('Não foi possível ativar o apoio: ' + insertError.message)
     } else {
       setVipSubscription(data)
-      setMessage('VIP ativado para este leitor com sucesso.')
+      setMessage('Apoiador ativado para este leitor com sucesso.')
     }
     setSaving(false)
   }
 
   const revokeVip = async () => {
     if (!reader || !vipSubscription || saving) return
-    if (!window.confirm('Tem certeza de que deseja remover o VIP deste leitor?')) return
+    if (!window.confirm('Tem certeza de que deseja remover o status de apoiador deste leitor?')) return
     setSaving(true)
     setError('')
     setMessage('')
@@ -1718,10 +1718,10 @@ function UsersPage() {
       .eq('status', 'active')
 
     if (updateError) {
-      setError('Não foi possível remover o VIP: ' + updateError.message)
+      setError('Não foi possível remover o status de apoiador: ' + updateError.message)
     } else {
       setVipSubscription(null)
-      setMessage('VIP removido deste leitor.')
+      setMessage('Status de apoiador removido deste leitor.')
     }
     setSaving(false)
   }
@@ -1739,7 +1739,7 @@ function UsersPage() {
         <div>
           <div className="eyebrow"><Users size={14} /> GESTÃO DE LEITORES</div>
           <h1>Gestão de leitores</h1>
-          <p>Consulte os cadastros e gerencie o benefício VIP dos leitores.</p>
+          <p>Consulte os cadastros e gerencie o status de apoiador dos leitores.</p>
         </div>
       </div>
 
@@ -1803,8 +1803,8 @@ function UsersPage() {
                         <strong>{profile.full_name || profile.email || 'Leitor'}</strong>
                         {vipReaderIds.includes(profile.id) && (
                           <span
-                            title="VIP ativo"
-                            aria-label="VIP ativo"
+                            title="Apoiador ativo"
+                            aria-label="Apoiador ativo"
                             style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 8, color: '#55a5ff', verticalAlign: 'middle' }}
                           >
                             <Crown size={15} fill="currentColor" />
@@ -1837,16 +1837,16 @@ function UsersPage() {
           </div>
           <div className={vipSubscription ? 'reader-vip-status is-vip' : 'reader-vip-status'}>
             <Crown size={17} />
-            <span>{vipSubscription ? 'VIP ATIVO' : 'SEM VIP'}</span>
+            <span>{vipSubscription ? 'APOIADOR ATIVO' : 'SEM APOIO'}</span>
           </div>
           <div className="reader-vip-actions">
             {vipSubscription ? (
               <button type="button" className="reader-vip-remove" onClick={revokeVip} disabled={saving}>
-                <ShieldCheck size={16} /> {saving ? 'Salvando...' : 'Remover do VIP'}
+                <ShieldCheck size={16} /> {saving ? 'Salvando...' : 'Remover apoiador'}
               </button>
             ) : (
               <button type="button" className="reader-vip-grant" onClick={grantVip} disabled={saving}>
-                <Crown size={16} /> {saving ? 'Salvando...' : 'Ativar VIP'}
+                <Crown size={16} /> {saving ? 'Salvando...' : 'Ativar apoiador'}
               </button>
             )}
           </div>
@@ -1916,9 +1916,9 @@ function BookCell({ book }) {
 function AccessLevelBadge({ value }) {
   const labels = {
     public: 'Público',
-    vip_monthly: 'VIP Mensal',
-    vip_annual: 'VIP Anual',
-    vip_lifetime: 'VIP Vitalício'
+    vip_monthly: 'Apoiador Mensal',
+    vip_annual: 'Apoiador Anual',
+    vip_lifetime: 'Apoiador Vitalício'
   }
   return <span className={`access-level-badge access-${value || 'public'}`}>{labels[value] || labels.public}</span>
 }
