@@ -1675,7 +1675,8 @@ function UsersPage() {
     const { error: updateError } = await supabase
       .from('vip_subscriptions')
       .update({ status: 'cancelled' })
-      .eq('id', vipSubscription.id)
+      .eq('user_id', reader.id)
+      .eq('status', 'active')
 
     if (updateError) {
       setError('Não foi possível remover o VIP: ' + updateError.message)
