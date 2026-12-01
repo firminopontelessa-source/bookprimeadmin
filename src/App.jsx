@@ -16,7 +16,7 @@ import UploadsPage from './pages/UploadsPage'
 import {
   LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
   Settings, Search, Bell, ChevronDown, Plus, ArrowUpRight,
-  MoreHorizontal, Eye, Activity, Menu, X, Sparkles, ShieldCheck, Filter,
+  MoreHorizontal, Eye, Activity, Menu, X, Sparkles, ShieldCheck, Filter, Mail,
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
 } from 'lucide-react'
 
@@ -30,6 +30,7 @@ const navMain = [
   { label: 'Categorias', icon: Tags, to: '/categorias' },
   { label: 'Usuários', icon: Users, to: '/usuarios' },
   { label: 'Notificações', icon: Bell, to: '/notificacoes' },
+  { label: 'Atendimento', icon: Mail, to: '/atendimento' },
   { label: 'Apoiadores', icon: Crown, to: '/vip', vip: true },
 ]
 
@@ -611,6 +612,8 @@ function AdminPanel({ onLogout, userEmail }) {
             path="/notificacoes"
             element={<NotificationAdminPage onNotice={setNotice} />}
           />
+
+          <Route path="/atendimento" element={<SupportInboxPage onNotice={setNotice} />} />
 
           <Route path="*" element={<ComingSoon active={active} />} />
         </Routes>
@@ -2170,6 +2173,135 @@ function NotificationAdminPage({ onNotice }) {
       </section>
 
       <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
+    </div>
+  )
+}
+
+// ======================================================
+// CENTRAL DE ATENDIMENTO
+// ======================================================
+
+function SupportInboxPage() {
+  const [messages, setMessages] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState('all')
+  const [query, setQuery] = useState('')
+  const [updating, setUpdating] = useState('')
+
+  const loadMessages = async () => {
+    setLoading(true)
+    setError('')
+    const { data, error: loadError } = await supabase
+      .from('support_messages')
+      .select('id,name,email,subject,message,status,created_at,updated_at')
+      .order('created_at', { ascending: false })
+    if (loadError) {
+      setError('Não foi possível carregar as mensagens. Verifique a conexão com o banco de dados.')
+      setMessages([])
+    } else {
+      setMessages(data || [])
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => { void loadMessages() }, [])
+
+  const updateStatus = async (id, status) => {
+    setUpdating(id)
+    const { error: updateError } = await supabase
+      .from('support_messages')
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq('id', id)
+    if (updateError) {
+      setError('Não foi possível atualizar o status desta mensagem.')
+    } else {
+      setMessages(current => current.map(item => item.id === id ? { ...item, status } : item))
+    }
+    setUpdating('')
+  }
+
+  const normalizedQuery = query.trim().toLowerCase()
+  const visibleMessages = messages.filter(item => {
+    const matchesFilter = filter === 'all' || item.status === filter
+    const matchesQuery = !normalizedQuery || [item.name, item.email, item.subject, item.message]
+      .some(value => (value || '').toLowerCase().includes(normalizedQuery))
+    return matchesFilter && matchesQuery
+  })
+  const newCount = messages.filter(item => item.status === 'new').length
+  const progressCount = messages.filter(item => item.status === 'in_progress').length
+  const resolvedCount = messages.filter(item => item.status === 'resolved').length
+  const statusLabels = { new: 'Nova', in_progress: 'Em andamento', resolved: 'Concluída' }
+
+  return (
+    <div className="content support-inbox-page">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Mail size={14} /> RELACIONAMENTO COM LEITORES</div>
+          <h1>Central de atendimento</h1>
+          <p>Mensagens enviadas pelo formulário do site BOOK PRIME.</p>
+        </div>
+        <button className="outline-button" type="button" onClick={loadMessages} disabled={loading}>
+          <Activity size={15} /> {loading ? 'Atualizando...' : 'Atualizar'}
+        </button>
+      </div>
+
+      <section className="support-stats-grid">
+        <div className="support-stat-card"><span>Novas mensagens</span><strong>{newCount}</strong></div>
+        <div className="support-stat-card"><span>Em andamento</span><strong>{progressCount}</strong></div>
+        <div className="support-stat-card"><span>Concluídas</span><strong>{resolvedCount}</strong></div>
+      </section>
+
+      <section className="panel support-inbox-panel">
+        <div className="support-toolbar">
+          <div><h2>Caixa de entrada</h2><p>{messages.length} mensagem(ns) recebida(s)</p></div>
+          <input className="support-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por nome, e-mail ou assunto..." aria-label="Buscar mensagens" />
+        </div>
+        <div className="support-filters">
+          {[
+            ['all', 'Todas'],
+            ['new', 'Novas'],
+            ['in_progress', 'Em andamento'],
+            ['resolved', 'Concluídas']
+          ].map(([value, label]) => (
+            <button key={value} type="button" className={filter === value ? 'support-filter active' : 'support-filter'} onClick={() => setFilter(value)}>{label}</button>
+          ))}
+        </div>
+
+        {error && <div className="support-error" role="alert">{error}</div>}
+        {loading ? (
+          <div className="empty-state">Carregando mensagens...</div>
+        ) : visibleMessages.length === 0 ? (
+          <div className="support-empty">
+            <div className="support-empty-icon"><Mail size={23} /></div>
+            <strong>{messages.length ? 'Nenhuma mensagem encontrada' : 'Sua caixa de entrada está vazia'}</strong>
+            <p>{messages.length ? 'Tente mudar a busca ou o filtro selecionado.' : 'Quando alguém enviar o formulário de contato do site, a mensagem aparecerá aqui.'}</p>
+          </div>
+        ) : (
+          <div className="support-message-list">
+            {visibleMessages.map(item => (
+              <article className="support-message-card" key={item.id}>
+                <div className="support-message-top">
+                  <div className="support-message-person"><strong>{item.name}</strong><a href={`mailto:${item.email}`}>{item.email}</a></div>
+                  <time>{item.created_at ? new Date(item.created_at).toLocaleString('pt-BR') : ''}</time>
+                </div>
+                <h3>{item.subject}</h3>
+                <p className="support-message-body">{item.message}</p>
+                <div className="support-message-actions">
+                  <span className={`support-status support-status-${item.status}`}>{statusLabels[item.status] || item.status}</span>
+                  <div>
+                    <a className="support-reply-link" href={`mailto:${item.email}?subject=${encodeURIComponent('[BOOK PRIME] ' + item.subject)}`}>Responder por e-mail</a>
+                    <select aria-label={`Status da mensagem de ${item.name}`} value={item.status} disabled={updating === item.id} onChange={event => updateStatus(item.id, event.target.value)}>
+                      <option value="new">Nova</option><option value="in_progress">Em andamento</option><option value="resolved">Concluída</option>
+                    </select>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <footer>© 2026 BOOK PRIME <span>•</span> Atendimento aos leitores.</footer>
     </div>
   )
 }
