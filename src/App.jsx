@@ -1640,6 +1640,7 @@ function UsersPage({ supportersOnly = false }) {
   const [vipSubscriptions, setVipSubscriptions] = useState([])
   const [reader, setReader] = useState(null)
   const [vipSubscription, setVipSubscription] = useState(null)
+  const [subscriptionHistory, setSubscriptionHistory] = useState([])
   const [loadingReaders, setLoadingReaders] = useState(true)
   const [searching, setSearching] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -1712,23 +1713,25 @@ function UsersPage({ supportersOnly = false }) {
     setMessage('')
     setReader(null)
     setVipSubscription(null)
+    setSubscriptionHistory([])
 
     const { data, error: vipError } = await supabase
       .from('vip_subscriptions')
-      .select('id, plan_name, status, started_at, expires_at')
+      .select('id, plan_name, status, started_at, expires_at, created_at, payment_provider, billing_type')
       .eq('user_id', profile.id)
-      .eq('status', 'active')
       .order('created_at', { ascending: false })
-      .limit(1)
+      .limit(50)
 
     if (vipError) {
-      setError('Leitor localizado, mas não foi possível consultar o apoio: ' + vipError.message)
+      setError('Leitor localizado, mas não foi possível consultar o histórico de apoio: ' + vipError.message)
       setSearching(false)
       return
     }
 
-    const currentVip = (data || []).find(item => !item.expires_at || new Date(item.expires_at) > new Date()) || null
+    const history = data || []
+    const currentVip = history.find(item => item.status === 'active' && (!item.expires_at || new Date(item.expires_at) > new Date())) || null
     setReader(profile)
+    setSubscriptionHistory(history)
     setVipSubscription(currentVip)
     setSearching(false)
   }
@@ -1796,13 +1799,14 @@ function UsersPage({ supportersOnly = false }) {
             ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
             : null
       })
-      .select('id, plan_name, status, started_at, expires_at')
+      .select('id, plan_name, status, started_at, expires_at, created_at, payment_provider, billing_type')
       .single()
 
     if (insertError) {
       setError('Não foi possível ativar o apoio: ' + insertError.message)
     } else {
       setVipSubscription(data)
+      setSubscriptionHistory(previous => [data, ...previous])
       setVipReaderIds(previous => previous.includes(reader.id) ? previous : [...previous, reader.id])
       setMessage('Apoiador ativado manualmente com o plano selecionado.')
     }
@@ -1825,6 +1829,7 @@ function UsersPage({ supportersOnly = false }) {
       setError('Não foi possível remover o status de apoiador: ' + updateError.message)
     } else {
       setVipSubscription(null)
+      setSubscriptionHistory(previous => previous.map(item => item.status === 'active' ? { ...item, status: 'cancelled' } : item))
       setVipReaderIds(previous => previous.filter(id => id !== reader.id))
       setVipSubscriptions(previous => previous.filter(item => item.user_id !== reader.id))
       setMessage('Status de apoiador removido deste leitor.')
@@ -2028,6 +2033,47 @@ function UsersPage({ supportersOnly = false }) {
               </div>
             )}
           </div>
+        </section>
+      )}
+
+      {reader && (
+        <section className="panel reader-history-panel">
+          <div className="library-toolbar">
+            <div>
+              <h2>Histórico de apoio</h2>
+              <p>Planos, origem da ativação e datas registradas para este leitor.</p>
+            </div>
+            <span className="support-status support-status-new">{subscriptionHistory.length} registro(s)</span>
+          </div>
+          {subscriptionHistory.length === 0 ? (
+            <div className="empty-state">Este leitor ainda não possui registros de apoio.</div>
+          ) : (
+            <div className="table-wrap">
+              <table className="library-table reader-table">
+                <thead>
+                  <tr><th>PLANO</th><th>ORIGEM</th><th>STATUS</th><th>ATIVAÇÃO</th><th>VALIDADE</th><th>REGISTRADO EM</th></tr>
+                </thead>
+                <tbody>
+                  {subscriptionHistory.map(item => {
+                    const key = planKey(item)
+                    const labels = { monthly: 'Leitor — Mensal', annual: 'Duque/Duquesa — Anual', lifetime: 'Deus/Deusa — Vitalício', other: item.plan_name || 'VIP' }
+                    const statusLabels = { active: 'Ativo', pending: 'Pendente', cancelled: 'Cancelado', expired: 'Expirado' }
+                    const source = sourceKey(item)
+                    return (
+                      <tr key={item.id}>
+                        <td>{labels[key]}</td>
+                        <td>{source === 'manual' ? 'Manual' : 'Cakto'}</td>
+                        <td><span className={item.status === 'active' ? 'support-status support-status-new' : 'support-status support-status-in_progress'}>{statusLabels[item.status] || item.status}</span></td>
+                        <td>{item.started_at ? new Date(item.started_at).toLocaleDateString('pt-BR') : '—'}</td>
+                        <td>{item.expires_at ? new Date(item.expires_at).toLocaleDateString('pt-BR') : (key === 'lifetime' ? 'Vitalício' : '—')}</td>
+                        <td>{item.created_at ? new Date(item.created_at).toLocaleDateString('pt-BR') : '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
       <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
