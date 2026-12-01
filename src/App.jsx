@@ -801,6 +801,7 @@ function SettingsAdminPage({ userEmail, adminAccess }) {
         <button className="outline-button" onClick={() => { void checkDatabase(); void loadAdmins() }}><Activity size={15} /> Atualizar</button>
       </div>
 
+      {adminAccess?.backendPending && <div className="notice error">A atualização do serviço de permissões ainda precisa ser publicada no Worker do BOOK PRIME. Até lá, os controles de novos administradores ficam bloqueados.</div>}
       {notice && <div className="notice">{notice}</div>}
       {error && <div className="notice error">{error}</div>}
 
@@ -826,13 +827,13 @@ function SettingsAdminPage({ userEmail, adminAccess }) {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', padding: '16px 0', borderBottom: '1px solid var(--border)' }}>
             <div><strong>Permitir adicionar administradores</strong><p style={{ margin: '5px 0 0', color: 'var(--muted)' }}>Quando desativado, nenhum novo convite poderá ser enviado.</p></div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: saving ? 'wait' : 'pointer' }}>
-              <input type="checkbox" checked={allowNewAdmins} disabled={saving} onChange={event => void updateAdminSetting(event.target.checked)} />
+              <input type="checkbox" checked={allowNewAdmins} disabled={saving || adminAccess?.backendPending} onChange={event => void updateAdminSetting(event.target.checked)} />
               <span>{allowNewAdmins ? 'Ativado' : 'Desativado'}</span>
             </label>
           </div>
           <form onSubmit={inviteAdmin} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
-            <input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="E-mail da nova conta administrativa" disabled={!allowNewAdmins || saving} style={{ flex: '1 1 280px', minWidth: 0, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text)' }} />
-            <button className="primary-button" type="submit" disabled={!allowNewAdmins || saving}>{saving ? 'Enviando...' : 'Enviar convite'}</button>
+            <input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="E-mail da nova conta administrativa" disabled={!allowNewAdmins || saving || adminAccess?.backendPending} style={{ flex: '1 1 280px', minWidth: 0, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text)' }} />
+            <button className="primary-button" type="submit" disabled={!allowNewAdmins || saving || adminAccess?.backendPending}>{saving ? 'Enviando...' : 'Enviar convite'}</button>
           </form>
           <div style={{ marginTop: 24 }}>
             <div className="panel-heading"><div><h2>Contas com acesso</h2><p>O dono não pode ser removido por administradores.</p></div></div>
