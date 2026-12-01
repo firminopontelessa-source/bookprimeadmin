@@ -12,6 +12,7 @@ import {
 import { supabase } from './lib/supabase'
 import { storageSupabase } from './lib/storageSupabase'
 import UploadsPage from './pages/UploadsPage'
+import EditorialListsPage from './pages/EditorialListsPage'
 
 import {
   LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
@@ -28,6 +29,7 @@ const navMain = [
   { label: 'Livros', icon: BookOpen, to: '/livros' },
   { label: 'Uploads', icon: CloudUpload, to: '/uploads' },
   { label: 'Categorias', icon: Tags, to: '/categorias' },
+  { label: 'Listas personalizadas', icon: Layers, to: '/listas' },
   { label: 'Usuários', icon: Users, to: '/usuarios' },
   { label: 'Notificações', icon: Bell, to: '/notificacoes' },
   { label: 'Atendimento', icon: Mail, to: '/atendimento' },
@@ -672,6 +674,8 @@ function AdminPanel({ onLogout, userEmail, adminAccess }) {
               />
             }
           />
+
+          <Route path="/listas" element={<EditorialListsPage onNotice={setNotice} />} />
 
           <Route path="/usuarios" element={<UsersPage onNotice={setNotice} />} />
 
