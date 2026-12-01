@@ -1523,10 +1523,10 @@ function CategoriesPage({ categories, onSave, onNotice }) {
         </button>
       </div>
 
-      <section className="categories-stats-grid">
-        <div className="categories-stat-card"><span>Total de categorias</span><strong>{categories.length}</strong></div>
-        <div className="categories-stat-card"><span>Categorias em uso</span><strong>{usedCategories}</strong></div>
-        <div className="categories-stat-card"><span>Livros classificados</span><strong>{classifiedBooks}</strong></div>
+      <section className="stats-grid categories-stats-grid" aria-label="Resumo das categorias">
+        <div className="stat-card"><div className="stat-label">Total de categorias</div><div className="stat-value">{categories.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Categorias em uso</div><div className="stat-value">{usedCategories}</div></div>
+        <div className="stat-card"><div className="stat-label">Livros classificados</div><div className="stat-value">{classifiedBooks}</div></div>
       </section>
 
       <section className="panel book-form">
