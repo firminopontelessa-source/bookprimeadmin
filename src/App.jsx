@@ -1633,6 +1633,8 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 function UsersPage({ supportersOnly = false }) {
   const [searchTerm, setSearchTerm] = useState('')
   const [manualPlan, setManualPlan] = useState('monthly')
+  const [filterPlan, setFilterPlan] = useState('all')
+  const [filterSource, setFilterSource] = useState('all')
   const [readers, setReaders] = useState([])
   const [vipReaderIds, setVipReaderIds] = useState([])
   const [vipSubscriptions, setVipSubscriptions] = useState([])
@@ -1647,7 +1649,7 @@ function UsersPage({ supportersOnly = false }) {
   const loadVipReaderIds = async () => {
     const { data, error } = await supabase
       .from('vip_subscriptions')
-      .select('user_id, expires_at, plan_name, billing_type, started_at')
+      .select('user_id, expires_at, plan_name, billing_type, started_at, payment_provider, created_at')
       .eq('status', 'active')
       .range(0, 999)
 
@@ -1830,12 +1832,32 @@ function UsersPage({ supportersOnly = false }) {
     setSaving(false)
   }
 
+  const subscriptionForReader = (userId) => vipSubscriptions
+    .filter(item => item.user_id === userId)
+    .sort((a, b) => new Date(b.created_at || b.started_at || 0) - new Date(a.created_at || a.started_at || 0))[0] || null
+
+  const planKey = (subscription) => {
+    const type = (subscription?.billing_type || '').toLowerCase()
+    const name = (subscription?.plan_name || '').toLowerCase()
+    if (type === 'monthly' || name.includes('mensal')) return 'monthly'
+    if (type === 'annual' || name.includes('anual')) return 'annual'
+    if (type === 'lifetime' || name.includes('vital')) return 'lifetime'
+    return 'other'
+  }
+
+  const sourceKey = (subscription) => (subscription?.payment_provider || '').toLowerCase() === 'manual' ? 'manual' : 'cakto'
+
   const filteredReaders = readers.filter(profile => {
     if (supportersOnly && !vipReaderIds.includes(profile.id)) return false
     const term = searchTerm.trim().toLowerCase()
-    if (!term) return true
-    return (profile.full_name || '').toLowerCase().includes(term) ||
+    const matchesSearch = !term || (profile.full_name || '').toLowerCase().includes(term) ||
       (profile.email || '').toLowerCase().includes(term)
+    if (!matchesSearch) return false
+    if (!supportersOnly) return true
+    const subscription = subscriptionForReader(profile.id)
+    if (filterPlan !== 'all' && planKey(subscription) !== filterPlan) return false
+    if (filterSource !== 'all' && sourceKey(subscription) !== filterSource) return false
+    return true
   })
 
   return (
@@ -1896,6 +1918,27 @@ function UsersPage({ supportersOnly = false }) {
             <Activity size={14} /> Atualizar lista
           </button>
         </div>
+        {supportersOnly && (
+          <div className="supporter-filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '0 20px 18px' }}>
+            <label className="field" style={{ flex: '1 1 190px' }}>
+              <span>Filtrar por plano</span>
+              <select value={filterPlan} onChange={event => setFilterPlan(event.target.value)}>
+                <option value="all">Todos os planos</option>
+                <option value="monthly">Leitor — Mensal</option>
+                <option value="annual">Duque/Duquesa — Anual</option>
+                <option value="lifetime">Deus/Deusa — Vitalício</option>
+              </select>
+            </label>
+            <label className="field" style={{ flex: '1 1 190px' }}>
+              <span>Origem da ativação</span>
+              <select value={filterSource} onChange={event => setFilterSource(event.target.value)}>
+                <option value="all">Todas as origens</option>
+                <option value="manual">Manual</option>
+                <option value="cakto">Cakto</option>
+              </select>
+            </label>
+          </div>
+        )}
         <div className="table-wrap">
           {loadingReaders ? (
             <div className="empty-state">Carregando leitores...</div>
@@ -1906,7 +1949,7 @@ function UsersPage({ supportersOnly = false }) {
           ) : (
             <table className="library-table reader-table">
               <thead>
-                <tr><th>LEITOR</th><th>E-MAIL</th><th>DATA DE CADASTRO</th><th>AÇÃO</th></tr>
+                <tr><th>LEITOR</th><th>E-MAIL</th>{supportersOnly && <><th>PLANO</th><th>ORIGEM</th><th>VALIDADE</th></>}<th>DATA DE CADASTRO</th><th>AÇÃO</th></tr>
               </thead>
               <tbody>
                 {filteredReaders.map(profile => (
@@ -1927,6 +1970,17 @@ function UsersPage({ supportersOnly = false }) {
                       </div>
                     </td>
                     <td>{profile.email || '—'}</td>
+                    {supportersOnly && (() => {
+                      const subscription = subscriptionForReader(profile.id)
+                      const key = planKey(subscription)
+                      const labels = { monthly: 'Leitor — Mensal', annual: 'Duque/Duquesa — Anual', lifetime: 'Deus/Deusa — Vitalício', other: subscription?.plan_name || 'VIP' }
+                      const source = sourceKey(subscription)
+                      return <>
+                        <td>{labels[key]}</td>
+                        <td><span className={source === 'manual' ? 'support-status support-status-in_progress' : 'support-status support-status-new'}>{source === 'manual' ? 'Manual' : 'Cakto'}</span></td>
+                        <td>{subscription?.expires_at ? new Date(subscription.expires_at).toLocaleDateString('pt-BR') : 'Vitalício'}</td>
+                      </>
+                    })()}
                     <td>{profile.created_at ? new Date(profile.created_at).toLocaleDateString('pt-BR') : '—'}</td>
                     <td>
                       <button type="button" className="reader-manage-button" onClick={() => manageReader(profile)} disabled={searching}>
