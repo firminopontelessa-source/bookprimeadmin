@@ -124,6 +124,7 @@ function mapBookFromDatabase(book) {
     status: ['published', 'Publicado'].includes(book.status) ? 'Publicado' : 'Processando',
     cover_url: book.cover_url,
     file_url: book.file_url,
+    created_at: book.created_at,
     reads: '—',
     initials: (book.title || 'BK')
       .split(' ')
