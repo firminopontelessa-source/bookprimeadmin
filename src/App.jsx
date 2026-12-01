@@ -17,7 +17,7 @@ import {
   LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
   Settings, Search, Bell, ChevronDown, Plus, ArrowUpRight,
   MoreHorizontal, Eye, Activity, Menu, X, Sparkles, ShieldCheck, Filter, Mail,
-  ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2
+  ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2, Download
 } from 'lucide-react'
 
 const ADMIN_EMAIL = 'firminopontelessa@gmail.com'
@@ -1867,6 +1867,41 @@ function UsersPage({ supportersOnly = false }) {
     return true
   })
 
+  const exportSupportersCsv = () => {
+    const columns = ['Leitor', 'E-mail', 'Plano', 'Origem', 'Status', 'Ativação', 'Validade', 'Cadastro']
+    const csvCell = value => {
+      let text = value == null ? '' : String(value)
+      if (/^[=+@\-\t\r]/.test(text)) text = "'" + text
+      return '"' + text.replace(/"/g, '""') + '"'
+    }
+    const formatDate = value => value ? new Date(value).toLocaleDateString('pt-BR') : '—'
+    const rows = filteredReaders.map(profile => {
+      const subscription = subscriptionForReader(profile.id)
+      const key = planKey(subscription)
+      const labels = { monthly: 'Leitor — Mensal', annual: 'Duque/Duquesa — Anual', lifetime: 'Deus/Deusa — Vitalício', other: subscription?.plan_name || 'VIP' }
+      return [
+        profile.full_name || 'Leitor',
+        profile.email || '',
+        labels[key],
+        sourceKey(subscription) === 'manual' ? 'Manual' : 'Cakto',
+        'Ativo',
+        formatDate(subscription?.started_at),
+        subscription?.expires_at ? formatDate(subscription.expires_at) : (key === 'lifetime' ? 'Vitalício' : '—'),
+        formatDate(profile.created_at)
+      ]
+    })
+    const csv = '\uFEFF' + [columns, ...rows].map(row => row.map(csvCell).join(';')).join('\r\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'book-prime-apoiadores-' + new Date().toISOString().slice(0, 10) + '.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="content reader-management">
       <div className="welcome-row">
@@ -1921,9 +1956,16 @@ function UsersPage({ supportersOnly = false }) {
             <h2>{supportersOnly ? 'Apoiadores ativos' : 'Todos os leitores'}</h2>
             <p>{loadingReaders ? 'Carregando cadastros...' : (supportersOnly ? filteredReaders.length + ' apoiador(es) ativo(s)' : readers.length + ' leitor(es) cadastrado(s)')}</p>
           </div>
-          <button type="button" className="outline-button reader-refresh-button" onClick={loadReaders} disabled={loadingReaders}>
-            <Activity size={14} /> Atualizar lista
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {supportersOnly && (
+              <button type="button" className="outline-button" onClick={exportSupportersCsv} disabled={loadingReaders || filteredReaders.length === 0}>
+                <Download size={14} /> Exportar CSV
+              </button>
+            )}
+            <button type="button" className="outline-button reader-refresh-button" onClick={loadReaders} disabled={loadingReaders}>
+              <Activity size={14} /> Atualizar lista
+            </button>
+          </div>
         </div>
         {supportersOnly && (
           <div className="supporter-filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '0 20px 18px' }}>
