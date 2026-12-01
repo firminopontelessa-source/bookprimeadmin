@@ -660,6 +660,8 @@ function AdminPanel({ onLogout, userEmail }) {
             element={<NotificationAdminPage onNotice={setNotice} />}
           />
 
+          <Route path="/armazenamento" element={<StorageAdminPage />} />
+
           <Route path="/atendimento" element={<SupportInboxPage onNotice={setNotice} />} />
 
           <Route path="*" element={<ComingSoon active={active} />} />
@@ -672,6 +674,48 @@ function AdminPanel({ onLogout, userEmail }) {
 // ======================================================
 // DASHBOARD - DADOS REAIS DO SUPABASE
 // ======================================================
+
+
+function StorageAdminPage() {
+  const [books, setBooks] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const loadInventory = async () => {
+    setLoading(true); setError('')
+    const { data, error: queryError } = await supabase.from('books').select('id,title,cover_url,file_url').order('title')
+    if (queryError) setError('Não foi possível consultar os arquivos associados aos livros.')
+    else setBooks(data || [])
+    setLoading(false)
+  }
+  useEffect(() => { void loadInventory() }, [])
+  const covers = books.filter(book => Boolean(book.cover_url)).length
+  const pdfs = books.filter(book => Boolean(book.file_url)).length
+  const missing = books.filter(book => !book.cover_url || !book.file_url).length
+  return (
+    <div className="content">
+      <div className="welcome-row"><div><div className="eyebrow"><HardDrive size={14} /> BOOK PRIME ADMIN</div><h1>Armazenamento</h1><p>Inventário dos arquivos vinculados ao catálogo.</p></div>
+        <button className="outline-button" onClick={loadInventory} disabled={loading}><Activity size={15} /> {loading ? 'Atualizando...' : 'Atualizar dados'}</button>
+      </div>
+      {error && <div className="notice error">{error}</div>}
+      <section className="stats-grid">
+        <Stat icon={BookOpen} label="Livros cadastrados" value={loading ? '—' : books.length} change="Catálogo" detail="registros encontrados" />
+        <Stat icon={ImagePlus} label="Capas vinculadas" value={loading ? '—' : covers} change="Imagens" detail="associadas aos livros" />
+        <Stat icon={FileText} label="PDFs vinculados" value={loading ? '—' : pdfs} change="Documentos" detail="associados aos livros" />
+        <Stat icon={Activity} label="Pendências" value={loading ? '—' : missing} change="Atenção" detail="livros sem capa ou PDF" />
+      </section>
+      <section className="panel"><div className="panel-heading"><div><h2>Arquivos por livro</h2><p>Estado dos vínculos registrados no catálogo</p></div></div>
+        {loading ? <p>Carregando inventário...</p> : books.length === 0 ? <p>Nenhum livro cadastrado.</p> : (
+          <div className="table-wrap"><table className="data-table"><thead><tr><th>Livro</th><th>Capa</th><th>Arquivo PDF</th></tr></thead>
+            <tbody>{books.map(book => <tr key={book.id}><td><strong>{book.title || 'Sem título'}</strong></td>
+              <td><span className={book.cover_url ? 'status published' : 'status processing'}><i />{book.cover_url ? 'Vinculada' : 'Ausente'}</span></td>
+              <td><span className={book.file_url ? 'status published' : 'status processing'}><i />{book.file_url ? 'Vinculado' : 'Ausente'}</span></td></tr>)}</tbody>
+          </table></div>
+        )}
+      </section>
+      <p className="panel-note">Esta tela mostra os vínculos cadastrados no catálogo. O consumo em GB do bucket privado não é informado por esta consulta.</p>
+    </div>
+  )
+}
 
 function Dashboard({ onNotice }) {
   const [books, setBooks] = useState([])
