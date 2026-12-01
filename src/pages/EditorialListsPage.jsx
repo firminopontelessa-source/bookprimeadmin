@@ -5,12 +5,14 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
-const emptyForm = { title: '', description: '', cover_url: '', is_active: false, display_order: 0 }
+const emptyForm = { title: '', description: '', cover_url: '', is_active: false, show_on_homepage: false, display_order: 0 }
 
 export default function EditorialListsPage({ onNotice }) {
   const [lists, setLists] = useState([])
   const [books, setBooks] = useState([])
   const [coverUrls, setCoverUrls] = useState({})
+  const [coverFile, setCoverFile] = useState(null)
+  const [coverPreview, setCoverPreview] = useState('')
   const [relations, setRelations] = useState([])
   const [form, setForm] = useState(emptyForm)
   const [selectedBooks, setSelectedBooks] = useState([])
@@ -43,7 +45,11 @@ export default function EditorialListsPage({ onNotice }) {
       setRelations(relationResult.data || [])
 
       // O bucket é privado: resolver caminhos das capas pelo Worker.
-      const paths = [...new Set(loadedBooks.map(book => book.cover_url).filter(path =>
+      const allCoverPaths = [
+        ...loadedBooks.map(book => book.cover_url),
+        ...(listResult.data || []).map(list => list.cover_url)
+      ]
+      const paths = [...new Set(allCoverPaths.filter(path =>
         typeof path === 'string' && path.startsWith('covers/') && !path.includes('..')
       ))]
       const signedEntries = await Promise.all(paths.map(async path => {
@@ -70,9 +76,23 @@ export default function EditorialListsPage({ onNotice }) {
 
   useEffect(() => { void loadData() }, [])
 
+  useEffect(() => {
+    if (coverFile) {
+      const url = URL.createObjectURL(coverFile)
+      setCoverPreview(url)
+      return () => URL.revokeObjectURL(url)
+    }
+    if (!form.cover_url) {
+      setCoverPreview('')
+      return
+    }
+    setCoverPreview(coverUrls[form.cover_url] || (form.cover_url.startsWith('http') ? form.cover_url : ''))
+  }, [coverFile, form.cover_url, coverUrls])
+
   const resetForm = () => {
     setForm(emptyForm)
     setSelectedBooks([])
+    setCoverFile(null)
     setEditingId(null)
     setBookSearch('')
     setFeedback('')
@@ -85,6 +105,7 @@ export default function EditorialListsPage({ onNotice }) {
       description: list.description || '',
       cover_url: list.cover_url || '',
       is_active: Boolean(list.is_active),
+      show_on_homepage: Boolean(list.show_on_homepage),
       display_order: Number(list.display_order || 0)
     })
     setSelectedBooks(
@@ -93,6 +114,7 @@ export default function EditorialListsPage({ onNotice }) {
         .sort((a, b) => a.display_order - b.display_order)
         .map(item => item.book_id)
     )
+    setCoverFile(null)
     setFeedback('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -134,6 +156,7 @@ export default function EditorialListsPage({ onNotice }) {
         description: form.description.trim() || null,
         cover_url: form.cover_url.trim() || null,
         is_active: Boolean(form.is_active),
+        show_on_homepage: Boolean(form.show_on_homepage),
         display_order: Math.max(0, Number(form.display_order) || 0),
         updated_at: new Date().toISOString()
       }
@@ -146,6 +169,34 @@ export default function EditorialListsPage({ onNotice }) {
         const { data, error } = await supabase.from('editorial_lists').insert(payload).select('id').single()
         if (error) throw error
         listId = data.id
+      }
+
+      if (coverFile) {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError || !sessionData?.session?.access_token) throw new Error('Sua sessão expirou. Entre novamente no painel.')
+        const uploadForm = new FormData()
+        uploadForm.append('bookId', listId)
+        uploadForm.append('folder', 'covers')
+        uploadForm.append('file', coverFile)
+        const uploadResponse = await fetch('https://book-prime.kaiservlogg.workers.dev/api/admin/storage/upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+          body: uploadForm
+        })
+        const uploadResult = await uploadResponse.json().catch(() => ({}))
+        if (!uploadResponse.ok || !uploadResult.path) throw new Error(uploadResult.error || 'Não foi possível enviar a capa da lista.')
+        const oldCoverPath = form.cover_url
+        const { error: coverUpdateError } = await supabase.from('editorial_lists')
+          .update({ cover_url: uploadResult.path, updated_at: new Date().toISOString() })
+          .eq('id', listId)
+        if (coverUpdateError) throw coverUpdateError
+        if (oldCoverPath && oldCoverPath.startsWith('covers/') && oldCoverPath !== uploadResult.path) {
+          await fetch('https://book-prime.kaiservlogg.workers.dev/api/admin/storage/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
+            body: JSON.stringify({ paths: [oldCoverPath] })
+          }).catch(() => {})
+        }
       }
 
       const { error: deleteError } = await supabase
@@ -264,7 +315,16 @@ export default function EditorialListsPage({ onNotice }) {
             </label>
             <label className="field full">
               <span>Imagem de capa da lista (URL opcional)</span>
-              <input value={form.cover_url} onChange={e => setForm(current => ({ ...current, cover_url: e.target.value }))} placeholder="https://..." />
+              <input value={form.cover_url} onChange={e => { setCoverFile(null); setForm(current => ({ ...current, cover_url: e.target.value })) }} placeholder="https://... ou caminho existente" />
+              <small>Ou envie uma imagem JPG, PNG ou WebP (máximo 8 MB).</small>
+              <input key={coverFile ? 'cover-selected' : 'cover-empty'} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
+                const file = e.target.files?.[0] || null
+                if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setFeedback('A capa precisa estar em JPG, PNG ou WebP.'); e.target.value = ''; return }
+                if (file && file.size > 8 * 1024 * 1024) { setFeedback('A capa deve ter no máximo 8 MB.'); e.target.value = ''; return }
+                setFeedback('')
+                setCoverFile(file)
+              }} />
+              {coverPreview && <img className="editorial-cover-preview" src={coverPreview} alt="Prévia da capa da lista" />}
             </label>
           </div>
 
@@ -310,6 +370,10 @@ export default function EditorialListsPage({ onNotice }) {
             <input type="checkbox" checked={form.is_active} onChange={e => setForm(current => ({ ...current, is_active: e.target.checked }))} />
             <span><strong>Publicar esta lista</strong><small>Quando ativa, a coleção fica disponível para os leitores no site.</small></span>
           </label>
+          <label className="editorial-publish-toggle editorial-home-toggle">
+            <input type="checkbox" checked={form.show_on_homepage} onChange={e => setForm(current => ({ ...current, show_on_homepage: e.target.checked }))} />
+            <span><strong>Destacar na página inicial</strong><small>Exibe esta coleção na homepage quando ela também estiver publicada.</small></span>
+          </label>
 
           <div className="form-actions">
             {editingId && <button type="button" className="cancel-button" onClick={resetForm}><X size={15} /> Cancelar</button>}
@@ -331,9 +395,9 @@ export default function EditorialListsPage({ onNotice }) {
             {filteredLists.map(list => {
               const count = relations.filter(item => item.list_id === list.id).length
               return <article className="editorial-list-card" key={list.id}>
-                {list.cover_url ? <img src={list.cover_url} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /> : <div className="editorial-list-art"><Layers size={27} /></div>}
+                {(coverUrls[list.cover_url] || (list.cover_url?.startsWith('http') ? list.cover_url : '')) ? <img src={coverUrls[list.cover_url] || list.cover_url} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /> : <div className="editorial-list-art"><Layers size={27} /></div>}
                 <div className="editorial-list-card-body">
-                  <div className="editorial-list-card-top"><span className={list.is_active ? 'editorial-status active' : 'editorial-status'}>{list.is_active ? 'Publicada' : 'Rascunho'}</span><small>Ordem {list.display_order}</small></div>
+                  <div className="editorial-list-card-top"><span className={list.is_active ? 'editorial-status active' : 'editorial-status'}>{list.is_active ? 'Publicada' : 'Rascunho'}</span>{list.show_on_homepage && <span className="editorial-home-badge">Na homepage</span>}<small>Ordem {list.display_order}</small></div>
                   <h3>{list.title}</h3>
                   <p>{list.description || 'Sem descrição cadastrada.'}</p>
                   <div className="editorial-list-card-bottom"><span><BookOpen size={14} /> {count} livro(s)</span><div className="row-actions">
