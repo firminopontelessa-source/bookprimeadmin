@@ -1384,7 +1384,36 @@ function CategoriesPage({ categories, onSave, onNotice }) {
   const [name, setName] = useState('')
   const [editingCategory, setEditingCategory] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [loadingCounts, setLoadingCounts] = useState(true)
   const [feedback, setFeedback] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [categoryCounts, setCategoryCounts] = useState({})
+
+  const loadCategoryCounts = async () => {
+    setLoadingCounts(true)
+    const [{ data: categoryRows, error: categoryError }, { data: booksRows, error: booksError }] = await Promise.all([
+      supabase.from('categories').select('id,name').order('name'),
+      supabase.from('books').select('category_id,genre')
+    ])
+
+    if (categoryError || booksError) {
+      console.error('Erro ao atualizar categorias:', categoryError || booksError)
+      onNotice('Não foi possível atualizar os dados das categorias.')
+      setLoadingCounts(false)
+      return
+    }
+
+    const counts = {}
+    ;(categoryRows || []).forEach(category => {
+      counts[category.name] = (booksRows || []).filter(book =>
+        book.category_id === category.id || book.genre === category.name
+      ).length
+    })
+    setCategoryCounts(counts)
+    setLoadingCounts(false)
+  }
+
+  useEffect(() => { void loadCategoryCounts() }, [categories.join('|')])
 
   const resetForm = () => {
     setName('')
@@ -1394,19 +1423,14 @@ function CategoriesPage({ categories, onSave, onNotice }) {
   const submit = async (e) => {
     e.preventDefault()
     if (saving) return
-
     const cleanName = name.trim()
-
     if (!cleanName) {
       onNotice('Digite o nome da categoria.')
       return
     }
-
     const duplicate = categories.some(item =>
-      item.toLowerCase() === cleanName.toLowerCase() &&
-      item !== editingCategory
+      item.toLowerCase() === cleanName.toLowerCase() && item !== editingCategory
     )
-
     if (duplicate) {
       onNotice('Essa categoria já existe.')
       return
@@ -1415,27 +1439,18 @@ function CategoriesPage({ categories, onSave, onNotice }) {
     setSaving(true)
     setFeedback('')
     try {
-      if (editingCategory) {
-        const next = categories.map(item =>
-          item === editingCategory ? cleanName : item
-        )
-        const saved = await onSave(next)
-        if (!saved) {
-          setFeedback('Não foi possível atualizar. Verifique a mensagem do painel e tente novamente.')
-          return
-        }
-        setFeedback('Categoria atualizada com sucesso.')
-        onNotice('Categoria atualizada com sucesso.')
-      } else {
-        const saved = await onSave([...categories, cleanName])
-        if (!saved) {
-          setFeedback('Não foi possível adicionar a categoria. Verifique a mensagem do painel.')
-          return
-        }
-        setFeedback('Categoria adicionada com sucesso.')
-        onNotice('Categoria adicionada com sucesso.')
+      const next = editingCategory
+        ? categories.map(item => item === editingCategory ? cleanName : item)
+        : [...categories, cleanName]
+      const saved = await onSave(next)
+      if (!saved) {
+        setFeedback('Não foi possível salvar. Confira a mensagem do painel e tente novamente.')
+        return
       }
+      setFeedback(editingCategory ? 'Categoria atualizada com sucesso.' : 'Categoria adicionada com sucesso.')
+      onNotice(editingCategory ? 'Categoria atualizada com sucesso.' : 'Categoria adicionada com sucesso.')
       resetForm()
+      await loadCategoryCounts()
     } catch (error) {
       console.error('Falha ao salvar categoria:', error)
       setFeedback(error?.message || 'Erro inesperado ao salvar a categoria.')
@@ -1447,6 +1462,7 @@ function CategoriesPage({ categories, onSave, onNotice }) {
   const edit = (category) => {
     setEditingCategory(category)
     setName(category)
+    setFeedback('')
   }
 
   const remove = async (category) => {
@@ -1454,62 +1470,64 @@ function CategoriesPage({ categories, onSave, onNotice }) {
     setSaving(true)
     setFeedback('')
     try {
-    const { data: categoryRow, error: categoryLookupError } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('name', category)
-      .maybeSingle()
+      const { data: categoryRow, error: categoryLookupError } = await supabase
+        .from('categories').select('id').eq('name', category).maybeSingle()
+      if (categoryLookupError) throw categoryLookupError
 
-    if (categoryLookupError) {
-      onNotice('Não foi possível verificar os livros dessa categoria.')
-      return
-    }
+      let linkedBooksQuery = supabase.from('books').select('id').eq('genre', category).limit(1)
+      const { data: byGenre, error: genreError } = await linkedBooksQuery
+      if (genreError) throw genreError
+      let byId = []
+      if (categoryRow?.id) {
+        const { data, error } = await supabase.from('books').select('id').eq('category_id', categoryRow.id).limit(1)
+        if (error) throw error
+        byId = data || []
+      }
+      if ((byGenre || []).length || byId.length) {
+        onNotice('Não é possível excluir: existem livros usando esta categoria. Altere a categoria desses livros primeiro.')
+        return
+      }
+      if (!window.confirm(`Deseja realmente excluir a categoria "${category}"?`)) return
 
-    let booksQuery = supabase.from('books').select('id').eq('genre', category)
-    if (categoryRow?.id) {
-      booksQuery = supabase.from('books').select('id')
-        .or(`genre.eq.${category},category_id.eq.${categoryRow.id}`)
-    }
-    const { data, error } = await booksQuery.limit(1)
-
-    if (error) {
-      onNotice('Não foi possível verificar os livros dessa categoria.')
-      return
-    }
-
-    if (data && data.length > 0) {
-      onNotice('Não é possível excluir: existem livros usando esta categoria. Altere a categoria desses livros primeiro.')
-      return
-    }
-
-    if (!window.confirm(`Deseja realmente excluir a categoria "${category}"?`)) {
-      return
-    }
-
-    const saved = await onSave(categories.filter(item => item !== category))
-    if (!saved) return
-
-    if (editingCategory === category) resetForm()
-
-    setFeedback('Categoria excluída com sucesso.')
-    onNotice('Categoria excluída com sucesso.')
+      const saved = await onSave(categories.filter(item => item !== category))
+      if (!saved) return
+      if (editingCategory === category) resetForm()
+      setFeedback('Categoria excluída com sucesso.')
+      onNotice('Categoria excluída com sucesso.')
+      await loadCategoryCounts()
     } catch (error) {
       console.error('Falha ao excluir categoria:', error)
       setFeedback(error?.message || 'Erro inesperado ao excluir a categoria.')
+      onNotice('Não foi possível excluir a categoria. Verifique se há livros vinculados.')
     } finally {
       setSaving(false)
     }
   }
 
+  const visibleCategories = categories
+    .filter(category => category.toLowerCase().includes(searchTerm.trim().toLowerCase()))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const usedCategories = categories.filter(category => (categoryCounts[category] || 0) > 0).length
+  const classifiedBooks = Object.values(categoryCounts).reduce((sum, count) => sum + count, 0)
+
   return (
-    <div className="content">
+    <div className="content categories-admin-page">
       <div className="welcome-row">
         <div>
           <div className="eyebrow"><Tags size={14} /> ORGANIZAÇÃO DA BIBLIOTECA</div>
           <h1>Gerenciar categorias</h1>
           <p>Organize os livros por assunto e mantenha seu catálogo estruturado.</p>
         </div>
+        <button className="outline-button" type="button" onClick={loadCategoryCounts} disabled={loadingCounts}>
+          <Activity size={15} /> {loadingCounts ? 'Atualizando...' : 'Atualizar lista'}
+        </button>
       </div>
+
+      <section className="categories-stats-grid">
+        <div className="categories-stat-card"><span>Total de categorias</span><strong>{categories.length}</strong></div>
+        <div className="categories-stat-card"><span>Categorias em uso</span><strong>{usedCategories}</strong></div>
+        <div className="categories-stat-card"><span>Livros classificados</span><strong>{classifiedBooks}</strong></div>
+      </section>
 
       <section className="panel book-form">
         <div className="form-section-title">
@@ -1519,22 +1537,16 @@ function CategoriesPage({ categories, onSave, onNotice }) {
             <p>As categorias cadastradas aparecerão automaticamente nos livros e filtros.</p>
           </div>
         </div>
-
         {feedback && <div className="global-notice" role="status">{feedback}</div>}
         <form onSubmit={submit}>
           <div className="form-grid">
             <label className="field full">
               <span>Nome da categoria <b>*</b></span>
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Tecnologia, Romance, Educação..." />
+              <input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Tecnologia, Romance, Educação..." required maxLength={80} />
             </label>
           </div>
-
           <div className="form-actions">
-            {editingCategory && (
-              <button type="button" className="cancel-button" onClick={resetForm}>
-                Cancelar edição
-              </button>
-            )}
+            {editingCategory && <button type="button" className="cancel-button" onClick={resetForm}>Cancelar edição</button>}
             <button className="primary-button" type="submit" disabled={saving}>
               {editingCategory ? <Save size={16} /> : <Plus size={17} />}
               {saving ? 'Salvando...' : editingCategory ? 'Salvar categoria' : 'Adicionar categoria'}
@@ -1544,53 +1556,30 @@ function CategoriesPage({ categories, onSave, onNotice }) {
       </section>
 
       <section className="panel library-panel">
-        <div className="library-toolbar">
-          <div>
-            <h2>Categorias cadastradas</h2>
-            <p>{categories.length} categoria(s) disponível(is)</p>
-          </div>
+        <div className="library-toolbar categories-toolbar">
+          <div><h2>Categorias cadastradas</h2><p>{visibleCategories.length} de {categories.length} categoria(s)</p></div>
+          <input className="categories-search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar categoria..." aria-label="Buscar categoria" />
         </div>
-
         <div className="table-wrap">
           <table className="library-table">
-            <thead>
-              <tr>
-                <th>NOME DA CATEGORIA</th>
-                <th>ORDEM</th>
-                <th>AÇÕES</th>
-              </tr>
-            </thead>
+            <thead><tr><th>NOME DA CATEGORIA</th><th>LIVROS VINCULADOS</th><th>ORDEM</th><th>AÇÕES</th></tr></thead>
             <tbody>
-              {categories.map((category, index) => (
+              {visibleCategories.map((category, index) => (
                 <tr key={category}>
-                  <td>
-                    <div className="book-cell">
-                      <div className="activity-icon blue"><Tags size={16} /></div>
-                      <div><strong>{category}</strong></div>
-                    </div>
-                  </td>
+                  <td><div className="book-cell"><div className="activity-icon blue"><Tags size={16} /></div><div><strong>{category}</strong></div></div></td>
+                  <td><span className="category-book-count">{loadingCounts ? '—' : categoryCounts[category] || 0}</span></td>
                   <td>{String(index + 1).padStart(2, '0')}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button type="button" title="Editar categoria" disabled={saving} onClick={() => edit(category)}>
-                        <Pencil size={15} />
-                      </button>
-                      <button type="button" title="Excluir categoria" disabled={saving} onClick={() => remove(category)}>
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
+                  <td><div className="row-actions">
+                    <button type="button" title="Editar categoria" aria-label={`Editar ${category}`} disabled={saving} onClick={() => edit(category)}><Pencil size={15} /></button>
+                    <button type="button" title="Excluir categoria" aria-label={`Excluir ${category}`} disabled={saving || (categoryCounts[category] || 0) > 0} onClick={() => remove(category)}><Trash2 size={15} /></button>
+                  </div></td>
                 </tr>
               ))}
             </tbody>
           </table>
-
-          {categories.length === 0 && (
-            <div className="empty-state">Nenhuma categoria cadastrada.</div>
-          )}
+          {visibleCategories.length === 0 && <div className="empty-state">{categories.length ? 'Nenhuma categoria corresponde à busca.' : 'Nenhuma categoria cadastrada.'}</div>}
         </div>
       </section>
-
       <footer>© 2026 BOOK PRIME <span>•</span> Feito para quem ama ler.</footer>
     </div>
   )
