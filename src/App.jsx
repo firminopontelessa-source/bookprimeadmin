@@ -1570,6 +1570,7 @@ function UsersPage({ supportersOnly = false }) {
   const [manualPlan, setManualPlan] = useState('monthly')
   const [filterPlan, setFilterPlan] = useState('all')
   const [filterSource, setFilterSource] = useState('all')
+  const [filterReaderStatus, setFilterReaderStatus] = useState('all')
   const [readers, setReaders] = useState([])
   const [vipReaderIds, setVipReaderIds] = useState([])
   const [vipSubscriptions, setVipSubscriptions] = useState([])
@@ -1795,12 +1796,20 @@ function UsersPage({ supportersOnly = false }) {
     const matchesSearch = !term || (profile.full_name || '').toLowerCase().includes(term) ||
       (profile.email || '').toLowerCase().includes(term)
     if (!matchesSearch) return false
-    if (!supportersOnly) return true
+    if (!supportersOnly) {
+      if (filterReaderStatus === 'supporters' && !vipReaderIds.includes(profile.id)) return false
+      if (filterReaderStatus === 'regular' && vipReaderIds.includes(profile.id)) return false
+      return true
+    }
     const subscription = subscriptionForReader(profile.id)
     if (filterPlan !== 'all' && planKey(subscription) !== filterPlan) return false
     if (filterSource !== 'all' && sourceKey(subscription) !== filterSource) return false
     return true
   })
+
+  const registrationsLast30Days = readers.filter(profile =>
+    profile.created_at && new Date(profile.created_at).getTime() >= Date.now() - 30 * 24 * 60 * 60 * 1000
+  ).length
 
   const exportSupportersCsv = () => {
     const columns = ['Leitor', 'E-mail', 'Plano', 'Origem', 'Status', 'Ativação', 'Validade', 'Cadastro']
@@ -1846,6 +1855,15 @@ function UsersPage({ supportersOnly = false }) {
           <p>{supportersOnly ? 'Acompanhe os apoiadores ativos e gerencie concessões manuais de VIP.' : 'Consulte os cadastros e gerencie o status de apoiador dos leitores.'}</p>
         </div>
       </div>
+
+      {!supportersOnly && (
+        <section className="stats-grid">
+          <Stat icon={Users} label="Total de leitores" value={loadingReaders ? '...' : readers.length.toLocaleString('pt-BR')} change="Contas cadastradas" detail="Todos os leitores" />
+          <Stat icon={Crown} label="Apoiadores ativos" value={loadingReaders ? '...' : vipReaderIds.length.toLocaleString('pt-BR')} change="VIP vigente" detail="Assinaturas válidas" />
+          <Stat icon={BookOpen} label="Leitores comuns" value={loadingReaders ? '...' : Math.max(0, readers.length - readers.filter(item => vipReaderIds.includes(item.id)).length).toLocaleString('pt-BR')} change="Sem VIP ativo" detail="Contas regulares" />
+          <Stat icon={Activity} label="Novos em 30 dias" value={loadingReaders ? '...' : registrationsLast30Days.toLocaleString('pt-BR')} change="Cadastros recentes" detail="Últimos 30 dias" />
+        </section>
+      )}
 
       {supportersOnly && (
         <section className="stats-grid">
@@ -1902,6 +1920,18 @@ function UsersPage({ supportersOnly = false }) {
             </button>
           </div>
         </div>
+        {!supportersOnly && (
+          <div className="supporter-filter-row reader-status-filter" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '0 20px 18px' }}>
+            <label className="field" style={{ flex: '1 1 220px', maxWidth: 360 }}>
+              <span>Filtrar leitores</span>
+              <select value={filterReaderStatus} onChange={event => setFilterReaderStatus(event.target.value)}>
+                <option value="all">Todos os leitores</option>
+                <option value="supporters">Somente apoiadores ativos</option>
+                <option value="regular">Somente leitores comuns</option>
+              </select>
+            </label>
+          </div>
+        )}
         {supportersOnly && (
           <div className="supporter-filter-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '0 20px 18px' }}>
             <label className="field" style={{ flex: '1 1 190px' }}>
