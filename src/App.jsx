@@ -15,7 +15,7 @@ import UploadsPage from './pages/UploadsPage'
 import EditorialListsPage from './pages/EditorialListsPage'
 
 import {
-  LayoutDashboard, BookOpen, CloudUpload, Tags, Users, Crown, HardDrive,
+  LayoutDashboard, BookOpen, CloudUpload, Tags, Layers, Users, Crown, HardDrive,
   Settings, Search, Bell, ChevronDown, Plus, ArrowUpRight,
   MoreHorizontal, Eye, Activity, Menu, X, Sparkles, ShieldCheck, Filter, Mail,
   ArrowLeft, Save, ImagePlus, FileText, Pencil, Trash2, Download
