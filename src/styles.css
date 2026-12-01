@@ -2543,3 +2543,41 @@ tbody tr:hover {
   .notification-admin-page .form-actions .primary-button { width: 100%; }
   .notification-admin-meta { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* CENTRAL DE ATENDIMENTO */
+.support-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 22px 0; }
+.support-stat-card { padding: 19px 21px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(145deg, #0e1725, #090e17); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.support-stat-card span { color: var(--muted); font-size: 13px; }
+.support-stat-card strong { color: var(--white); font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.support-inbox-panel { padding: 22px; }
+.support-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.support-toolbar h2 { margin: 0 0 5px; font-size: 18px; }
+.support-toolbar p { margin: 0; color: var(--muted); font-size: 12px; }
+.support-search { width: min(100%, 330px); min-height: 42px; padding: 0 13px; border: 1px solid var(--line); border-radius: 10px; color: var(--white); background: #080d15; outline: none; }
+.support-search:focus { border-color: var(--blue); }
+.support-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+.support-filter { border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; color: #9eacc2; background: #0a111c; font-size: 12px; }
+.support-filter.active { color: #d9eaff; border-color: rgba(49,136,255,.55); background: rgba(49,136,255,.13); }
+.support-message-list { display: grid; gap: 13px; }
+.support-message-card { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(8,14,23,.72); }
+.support-message-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.support-message-person { display: grid; gap: 4px; }
+.support-message-person strong { color: var(--white); font-size: 14px; }
+.support-message-person a, .support-reply-link { color: #79b4ff; font-size: 12px; }
+.support-message-top time { color: var(--muted); font-size: 11px; text-align: right; }
+.support-message-card h3 { margin: 16px 0 8px; color: #e7efff; font-size: 15px; }
+.support-message-body { margin: 0; color: #aebbd0; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-message-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; padding-top: 14px; border-top: 1px solid rgba(120,145,180,.13); }
+.support-message-actions > div { display: flex; align-items: center; gap: 13px; }
+.support-status { display: inline-flex; padding: 6px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; }
+.support-status-new { color: #a9ceff; background: rgba(49,136,255,.13); }
+.support-status-in_progress { color: #f3d28d; background: rgba(245,199,107,.12); }
+.support-status-resolved { color: #8de6c0; background: rgba(53,212,154,.12); }
+.support-message-actions select { min-height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; color: #d9e5f8; background: #0b1421; font-size: 11px; }
+.support-empty { display: grid; justify-items: center; text-align: center; gap: 9px; padding: 48px 18px; }
+.support-empty-icon { display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid rgba(49,136,255,.25); border-radius: 15px; color: #7db8ff; background: rgba(49,136,255,.1); }
+.support-empty strong { color: #e6efff; font-size: 14px; }
+.support-empty p { max-width: 430px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.support-error { margin: 12px 0; padding: 12px 14px; border: 1px solid rgba(255,101,120,.25); border-radius: 10px; color: #ffb6c0; background: rgba(255,101,120,.08); font-size: 12px; }
+@media (max-width: 700px) { .support-stats-grid { grid-template-columns: 1fr; gap: 9px; } .support-stat-card { padding: 14px 16px; } .support-stat-card strong { font-size: 22px; } .support-inbox-panel { padding: 15px; } .support-toolbar { align-items: stretch; flex-direction: column; } .support-search { width: 100%; } .support-message-top { flex-direction: column; } .support-message-top time { text-align: left; } .support-message-actions { align-items: flex-start; flex-direction: column; } .support-message-actions > div { width: 100%; justify-content: space-between; flex-wrap: wrap; } }
