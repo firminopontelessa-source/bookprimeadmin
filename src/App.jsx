@@ -187,7 +187,11 @@ function App() {
         return
       }
       try {
-        const access = await requestAdminApi('/api/admin/access')
+        const accessResponse = await fetch(`${ADMIN_API}/api/admin/access`, {
+          headers: { Authorization: `Bearer ${currentSession.access_token}` }
+        })
+        const access = await accessResponse.json().catch(() => ({}))
+        if (!accessResponse.ok) throw new Error(access.error || 'Conta sem permissão administrativa.')
         if (!active) return
         if (!['owner', 'admin'].includes(access.role)) throw new Error('Conta sem permissão administrativa.')
         setSession(currentSession)
@@ -274,11 +278,6 @@ function AuthScreen() {
   const submit = async (e) => {
     e.preventDefault()
     setError('')
-
-    if (email.trim().toLowerCase() !== ADMIN_EMAIL) {
-      setError('Este e-mail não tem autorização para acessar o painel.')
-      return
-    }
 
     if (!password) {
       setError('Informe sua senha.')
