@@ -2746,3 +2746,24 @@ tbody tr:hover {
     width: 42%;
   }
 }
+
+
+/* GERENCIAMENTO DE CATEGORIAS */
+.categories-stats-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; margin:20px 0; }
+.categories-stat-card { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; padding:18px 20px; border:1px solid var(--line); border-radius:14px; background:linear-gradient(145deg,#0e1725,#090e17); }
+.categories-stat-card span { color:var(--muted); font-size:12px; }
+.categories-stat-card strong { color:var(--white); font-size:25px; font-weight:800; font-variant-numeric:tabular-nums; }
+.categories-toolbar { gap:16px; }
+.categories-search { width:min(100%,280px); min-height:40px; padding:0 12px; color:var(--white); border:1px solid var(--line); border-radius:9px; outline:none; background:#080d15; font:inherit; font-size:12px; }
+.categories-search:focus { border-color:var(--blue); }
+.category-book-count { display:inline-flex; align-items:center; justify-content:center; min-width:30px; min-height:25px; padding:0 8px; color:#a9ceff; border:1px solid rgba(49,136,255,.22); border-radius:7px; background:rgba(49,136,255,.09); font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
+.categories-admin-page .row-actions button:disabled { opacity:.35; cursor:not-allowed; }
+@media (max-width:700px) {
+  .categories-admin-page .welcome-row { align-items:flex-start; flex-direction:column; }
+  .categories-admin-page .welcome-row > button { width:100%; justify-content:center; }
+  .categories-stats-grid { grid-template-columns:1fr; gap:9px; margin:15px 0; }
+  .categories-stat-card { padding:14px 16px; }
+  .categories-stat-card strong { font-size:22px; }
+  .categories-toolbar { align-items:stretch; flex-direction:column; }
+  .categories-search { width:100%; }
+}
