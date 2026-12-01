@@ -151,66 +151,85 @@ function mapBookToDatabase(book) {
 // APLICAÇÃO PRINCIPAL E AUTENTICAÇÃO
 // ======================================================
 
+const ADMIN_API = 'https://book-prime.kaiservlogg.workers.dev'
+
+async function requestAdminApi(path, options = {}) {
+  const { data } = await supabase.auth.getSession()
+  const token = data?.session?.access_token
+  if (!token) throw new Error('Sua sessão expirou. Entre novamente.')
+  const response = await fetch(`${ADMIN_API}${path}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(options.headers || {}),
+      ...(options.body && typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {})
+    }
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.error || 'Não foi possível concluir a solicitação.')
+  return result
+}
+
 function App() {
   const [session, setSession] = useState(null)
+  const [adminAccess, setAdminAccess] = useState(null)
   const [checkingSession, setCheckingSession] = useState(true)
 
   useEffect(() => {
     let active = true
 
-    const isAuthorized = (currentSession) => {
-      const email = currentSession?.user?.email?.trim().toLowerCase()
-      return email === ADMIN_EMAIL
+    const validateSession = async (currentSession) => {
+      if (!currentSession) {
+        if (active) {
+          setSession(null)
+          setAdminAccess(null)
+        }
+        return
+      }
+      try {
+        const access = await requestAdminApi('/api/admin/access')
+        if (!active) return
+        if (!['owner', 'admin'].includes(access.role)) throw new Error('Conta sem permissão administrativa.')
+        setSession(currentSession)
+        setAdminAccess(access)
+      } catch (error) {
+        console.error('Acesso administrativo recusado:', error.message)
+        if (!active) return
+        setSession(null)
+        setAdminAccess(null)
+        Promise.resolve().then(() => supabase.auth.signOut())
+      }
     }
 
     const checkSession = async () => {
       try {
         const { data, error } = await supabase.auth.getSession()
-
         if (!active) return
-
-        if (error) {
-          console.error('Erro ao verificar sessão:', error.message)
-          setSession(null)
-          return
-        }
-
-        const currentSession = data?.session || null
-
-        if (currentSession && !isAuthorized(currentSession)) {
-          setSession(null)
-
-          Promise.resolve().then(() => supabase.auth.signOut())
-        } else {
-          setSession(currentSession)
-        }
+        if (error) throw error
+        await validateSession(data?.session || null)
       } catch (error) {
         console.error('Erro ao verificar autenticação:', error)
-
-        if (active) setSession(null)
+        if (active) {
+          setSession(null)
+          setAdminAccess(null)
+        }
       } finally {
         if (active) setCheckingSession(false)
       }
     }
 
-    checkSession()
-
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    void checkSession()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return
-
-      if (nextSession && !isAuthorized(nextSession)) {
+      if (event === 'SIGNED_OUT' || !nextSession) {
         setSession(null)
-
-        if (event !== 'SIGNED_OUT') {
-          Promise.resolve().then(() => supabase.auth.signOut())
-        }
-      } else {
-        setSession(nextSession)
+        setAdminAccess(null)
+        setCheckingSession(false)
+        return
       }
-
-      setCheckingSession(false)
+      void validateSession(nextSession).finally(() => {
+        if (active) setCheckingSession(false)
+      })
     })
 
     return () => {
@@ -222,27 +241,21 @@ function App() {
   if (checkingSession) {
     return (
       <div className="auth-loading">
-        <div className="auth-logo">
-          <BookOpen size={27} />
-        </div>
+        <div className="auth-logo"><BookOpen size={27} /></div>
         <p>Verificando acesso...</p>
       </div>
     )
   }
 
-  if (!session) {
-    return <AuthScreen />
-  }
+  if (!session || !adminAccess) return <AuthScreen />
 
   return (
     <AdminPanel
       userEmail={session.user.email}
+      adminAccess={adminAccess}
       onLogout={async () => {
         const { error } = await supabase.auth.signOut()
-
-        if (error) {
-          console.error('Erro ao sair:', error.message)
-        }
+        if (error) console.error('Erro ao sair:', error.message)
       }}
     />
   )
@@ -350,7 +363,7 @@ function AuthScreen() {
 // PAINEL ADMINISTRATIVO
 // ======================================================
 
-function AdminPanel({ onLogout, userEmail }) {
+function AdminPanel({ onLogout, userEmail, adminAccess }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
@@ -660,7 +673,7 @@ function AdminPanel({ onLogout, userEmail }) {
             element={<NotificationAdminPage onNotice={setNotice} />}
           />
 
-          <Route path="/armazenamento" element={<StorageAdminPage />} />
+          <Route path="/armazenamento" element={<StorageAdminPage />} />\n\n          <Route path="/configuracoes" element={<SettingsAdminPage userEmail={userEmail} adminAccess={adminAccess} />} />
 
           <Route path="/atendimento" element={<SupportInboxPage onNotice={setNotice} />} />
 
@@ -675,6 +688,157 @@ function AdminPanel({ onLogout, userEmail }) {
 // DASHBOARD - DADOS REAIS DO SUPABASE
 // ======================================================
 
+
+function SettingsAdminPage({ userEmail, adminAccess }) {
+  const [databaseStatus, setDatabaseStatus] = useState('checking')
+  const [databaseError, setDatabaseError] = useState('')
+  const [allowNewAdmins, setAllowNewAdmins] = useState(Boolean(adminAccess?.allowNewAdmins))
+  const [admins, setAdmins] = useState([])
+  const [email, setEmail] = useState('')
+  const [loadingAdmins, setLoadingAdmins] = useState(adminAccess?.role === 'owner')
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const isOwner = adminAccess?.role === 'owner'
+
+  const loadAdmins = async () => {
+    if (!isOwner) return
+    setLoadingAdmins(true)
+    try {
+      const result = await requestAdminApi('/api/admin/admins')
+      setAdmins(result.admins || [])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoadingAdmins(false)
+    }
+  }
+
+  const checkDatabase = async () => {
+    setDatabaseStatus('checking')
+    setDatabaseError('')
+    const { error: queryError } = await supabase.from('books').select('id', { count: 'exact', head: true })
+    if (queryError) {
+      setDatabaseStatus('error')
+      setDatabaseError(queryError.message)
+    } else {
+      setDatabaseStatus('connected')
+    }
+  }
+
+  useEffect(() => {
+    void checkDatabase()
+    void loadAdmins()
+  }, [])
+
+  const updateAdminSetting = async (value) => {
+    setSaving(true)
+    setError('')
+    try {
+      const result = await requestAdminApi('/api/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ allowNewAdmins: value })
+      })
+      setAllowNewAdmins(result.allowNewAdmins)
+      setNotice(value ? 'A inclusão de administradores foi ativada.' : 'A inclusão de administradores foi desativada.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inviteAdmin = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await requestAdminApi('/api/admin/admins', {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      })
+      setNotice(`Convite enviado para ${result.email}.`)
+      setEmail('')
+      await loadAdmins()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeAdmin = async (id) => {
+    if (!window.confirm('Remover o acesso administrativo desta conta?')) return
+    setError('')
+    setNotice('')
+    try {
+      await requestAdminApi(`/api/admin/admins/${id}`, { method: 'DELETE' })
+      setAdmins(current => current.map(item => item.user_id === id ? { ...item, active: false } : item))
+      setNotice('Acesso administrativo removido.')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <div className="content">
+      <div className="welcome-row">
+        <div>
+          <div className="eyebrow"><Settings size={14} /> BOOK PRIME ADMIN</div>
+          <h1>Configurações</h1>
+          <p>Conta, permissões e conexões do sistema.</p>
+        </div>
+        <button className="outline-button" onClick={() => { void checkDatabase(); void loadAdmins() }}><Activity size={15} /> Atualizar</button>
+      </div>
+
+      {notice && <div className="notice">{notice}</div>}
+      {error && <div className="notice error">{error}</div>}
+
+      <section className="panel" style={{ marginBottom: 20 }}>
+        <div className="panel-heading"><div><h2>Conta administrativa</h2><p>Identificação e nível de acesso desta conta.</p></div></div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div><strong>{userEmail}</strong><p style={{ margin: '6px 0 0', color: 'var(--muted)' }}>Autenticação por e-mail e senha · Supabase Auth</p></div>
+          <span className="status" style={{ color: isOwner ? '#65a8ff' : '#a7b2c5' }}>{isOwner ? 'DONO' : 'ADMINISTRADOR'}</span>
+        </div>
+        {!isOwner && <p style={{ marginTop: 18, color: 'var(--muted)' }}>Esta conta pode operar as áreas administrativas, mas não pode alterar permissões, convidar administradores ou modificar configurações exclusivas do dono.</p>}
+      </section>
+
+      <section className="stats-grid" style={{ marginBottom: 20 }}>
+        <div className="stat-card"><div className="stat-label">Banco principal</div><div className="stat-value" style={{ fontSize: 19 }}>{databaseStatus === 'checking' ? 'Verificando...' : databaseStatus === 'connected' ? 'Conectado' : 'Falha'}</div><div className="stat-detail">Projeto hujxjxagsyllntzpnghq</div></div>
+        <div className="stat-card"><div className="stat-label">Armazenamento</div><div className="stat-value" style={{ fontSize: 19 }}>{storageSupabase ? 'Cliente configurado' : 'Não configurado'}</div><div className="stat-detail">Bucket book-prime-files · projeto qvwvfsxiodaeevzvvoay</div></div>
+      </section>
+      {databaseError && <p className="notice error">Falha ao consultar o banco principal: {databaseError}</p>}
+      <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: -8, marginBottom: 22 }}>O armazenamento indica que as credenciais do cliente estão configuradas; isso não representa um teste de leitura do bucket privado. Nenhuma chave ou senha é exibida.</p>
+
+      {isOwner && (
+        <section className="panel" style={{ marginBottom: 20 }}>
+          <div className="panel-heading"><div><h2>Controle de administradores</h2><p>Somente o dono pode liberar ou remover acessos administrativos.</p></div></div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', padding: '16px 0', borderBottom: '1px solid var(--border)' }}>
+            <div><strong>Permitir adicionar administradores</strong><p style={{ margin: '5px 0 0', color: 'var(--muted)' }}>Quando desativado, nenhum novo convite poderá ser enviado.</p></div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: saving ? 'wait' : 'pointer' }}>
+              <input type="checkbox" checked={allowNewAdmins} disabled={saving} onChange={event => void updateAdminSetting(event.target.checked)} />
+              <span>{allowNewAdmins ? 'Ativado' : 'Desativado'}</span>
+            </label>
+          </div>
+          <form onSubmit={inviteAdmin} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+            <input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="E-mail da nova conta administrativa" disabled={!allowNewAdmins || saving} style={{ flex: '1 1 280px', minWidth: 0, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text)' }} />
+            <button className="primary-button" type="submit" disabled={!allowNewAdmins || saving}>{saving ? 'Enviando...' : 'Enviar convite'}</button>
+          </form>
+          <div style={{ marginTop: 24 }}>
+            <div className="panel-heading"><div><h2>Contas com acesso</h2><p>O dono não pode ser removido por administradores.</p></div></div>
+            {loadingAdmins ? <p>Carregando contas...</p> : admins.map(item => (
+              <div key={item.user_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '13px 0', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
+                <div><strong>{item.email}</strong><div style={{ color: 'var(--muted)', fontSize: 12, marginTop: 4 }}>{item.role === 'owner' ? 'Dono' : 'Administrador'} · {item.active ? 'Ativo' : 'Acesso removido'}</div></div>
+                {item.role === 'admin' && item.active && <button className="outline-button" onClick={() => void removeAdmin(item.user_id)}>Remover acesso</button>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
 
 function StorageAdminPage() {
   const [books, setBooks] = useState([])
