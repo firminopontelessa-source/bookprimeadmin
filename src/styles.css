@@ -2835,3 +2835,99 @@ tbody tr:hover {
  .editorial-list-card .row-actions{gap:2px}
  .editorial-list-card .row-actions button{width:28px;height:28px}
 }
+
+
+/* REFINO VISUAL — LISTAS PERSONALIZADAS */
+.editorial-admin-page{max-width:1500px}
+.editorial-admin-page .welcome-row{position:relative;align-items:center;margin:0 0 22px;padding:25px 27px;border:1px solid #1c3553;border-radius:16px;background:radial-gradient(ellipse at 88% 10%,rgba(49,136,255,.17),transparent 38%),linear-gradient(120deg,#101d30 0%,#0a111d 75%);box-shadow:0 14px 36px rgba(0,0,0,.18)}
+.editorial-admin-page .welcome-row:after{position:absolute;right:28px;bottom:0;width:130px;height:2px;background:linear-gradient(90deg,transparent,#398fff,transparent);content:""}
+.editorial-admin-page .welcome-row h1{font-size:clamp(25px,2.5vw,32px);letter-spacing:-1px}
+.editorial-admin-page .welcome-row p{max-width:600px;font-size:12px}
+.editorial-admin-page .eyebrow{margin-bottom:9px}
+.editorial-admin-page .welcome-row>.outline-button{min-height:42px;padding:0 17px;border-color:#31577f;background:rgba(10,22,38,.8)}
+.editorial-stats-grid{gap:14px;margin:0 0 20px}
+.editorial-stats-grid .stat-card{min-height:103px;padding:17px 19px;border-color:#1c2e45;background:linear-gradient(145deg,#111e30,#0a111c)}
+.editorial-stats-grid .stat-label{color:#91a5c0;font-size:10px;font-weight:700;letter-spacing:.3px}
+.editorial-stats-grid .stat-value{margin-top:9px;color:#f2f7ff;font-family:'Manrope',sans-serif;font-size:27px;font-weight:800;line-height:1}
+.editorial-admin-page .panel{padding:23px;border-color:#1b2b40;background:linear-gradient(145deg,rgba(15,24,38,.98),rgba(8,14,23,.98))}
+.editorial-admin-page .form-section-title{align-items:center;margin-bottom:20px;padding-bottom:17px}
+.editorial-admin-page .form-section-title h2{font-size:15px}
+.editorial-admin-page .form-section-title p{font-size:11px}
+.editorial-admin-page .form-section-icon{width:43px;height:43px;border-radius:12px}
+.editorial-admin-page .form-grid{gap:17px 19px}
+.editorial-admin-page .field{gap:8px;color:#d5e1f2;font-size:11px}
+.editorial-admin-page .field input,.editorial-admin-page .field textarea{min-height:45px;border-color:#263a54;background:#080f1a;font-size:12px}
+.editorial-admin-page .field textarea{min-height:90px}
+.editorial-admin-page .field input:hover,.editorial-admin-page .field textarea:hover{border-color:#385a81}
+.editorial-book-picker{margin-top:22px;padding:19px;border-color:#20344e;background:linear-gradient(145deg,#0b1421,#080e18)}
+.editorial-picker-heading{margin-bottom:15px}
+.editorial-picker-heading strong{font-size:13px}
+.editorial-picker-heading small{font-size:10px}
+.editorial-search-wrap{min-height:40px;border-color:#2a3f5a;background:#080f1a}
+.editorial-search-wrap:focus-within{border-color:#398fff;box-shadow:0 0 0 3px rgba(49,136,255,.1)}
+.editorial-book-options{gap:9px;max-height:285px;padding:2px 3px 2px 0}
+.editorial-book-option{position:relative;min-height:59px;padding:11px 13px;border-color:#1d3048;background:#0d1725;transition:border-color .18s,background .18s,transform .18s}
+.editorial-book-option:hover{transform:translateY(-1px)}
+.editorial-book-option-copy strong{font-size:11px}
+.editorial-book-option-copy small{font-size:10px}
+.editorial-selected{margin-top:20px;padding-top:17px}
+.editorial-selected-head{margin-bottom:11px}
+.editorial-selected-head strong{font-size:12px}
+.editorial-selected-row{min-height:49px;padding:8px 5px}
+.editorial-selected-row .row-actions button{border:1px solid #1e3047;background:#0d1725}
+.editorial-selected-row .row-actions button:hover:not(:disabled){border-color:#386da8;background:#13243a}
+.editorial-selected-row .row-actions button:disabled{opacity:.3;cursor:not-allowed}
+.editorial-publish-toggle{margin-top:20px;padding:15px 16px;border-color:#23466e;background:linear-gradient(100deg,rgba(49,136,255,.11),rgba(49,136,255,.035))}
+.editorial-admin-page .form-actions{margin-top:20px;padding-top:17px}
+.editorial-admin-page .form-actions .primary-button{min-width:165px;min-height:43px}
+.editorial-admin-page .library-panel{padding:0;overflow:hidden}
+.editorial-list-toolbar{margin:0;padding:21px 23px;border-bottom:1px solid #1a293d}
+.editorial-list-toolbar h2{font-size:15px}
+.editorial-list-toolbar p{font-size:10px}
+.editorial-list-toolbar .categories-search{min-height:39px;border-color:#263a54;background:#080f1a}
+.editorial-list-grid{gap:15px;padding:18px}
+.editorial-list-card{min-height:168px;border-color:#20324a;background:linear-gradient(135deg,#111e30,#0a111c);transition:transform .18s,border-color .18s,box-shadow .18s}
+.editorial-list-card:hover{transform:translateY(-2px);border-color:#315d8b;box-shadow:0 12px 25px rgba(0,0,0,.18)}
+.editorial-list-card>img,.editorial-list-art{flex-basis:122px;width:122px;min-height:168px}
+.editorial-list-art{background:radial-gradient(circle at 40% 30%,#24558c,#10213a 75%)}
+.editorial-list-card-body{padding:15px}
+.editorial-list-card h3{margin:11px 0 6px;font-family:'Manrope',sans-serif;font-size:14px}
+.editorial-list-card p{font-size:10px;line-height:1.6}
+.editorial-list-card-bottom{padding-top:9px;border-top:1px solid rgba(40,58,81,.65)}
+.editorial-list-card-bottom .row-actions button{width:31px;height:31px;border:1px solid #1d3048;background:#0d1725}
+.editorial-list-card-bottom .row-actions button:hover{border-color:#386da8;background:#14243a}
+.editorial-list-card-bottom .row-actions button:last-child:hover{border-color:rgba(255,101,120,.35);background:rgba(255,101,120,.09)}
+.editorial-empty{padding:35px 18px;color:#91a2b9;font-size:11px}
+.editorial-admin-page footer{padding-top:26px}
+@media(max-width:900px){.editorial-admin-page{padding:25px 22px}.editorial-list-grid{grid-template-columns:1fr}}
+@media(max-width:720px){
+ .editorial-admin-page{padding:20px 14px 24px}
+ .editorial-admin-page .welcome-row{align-items:stretch;gap:17px;padding:20px 18px}
+ .editorial-admin-page .welcome-row h1{font-size:24px}
+ .editorial-admin-page .welcome-row p{font-size:11px}
+ .editorial-admin-page .welcome-row>.outline-button{width:100%}
+ .editorial-stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .editorial-stats-grid .stat-card{min-height:85px;padding:13px 10px}
+ .editorial-stats-grid .stat-label{font-size:9px;line-height:1.35}
+ .editorial-stats-grid .stat-value{font-size:22px}
+ .editorial-admin-page .panel{padding:17px}
+ .editorial-admin-page .form-section-title{align-items:flex-start}
+ .editorial-admin-page .form-section-title h2{font-size:13px}
+ .editorial-admin-page .form-grid{grid-template-columns:1fr;gap:14px}
+ .editorial-admin-page .field.full{grid-column:auto}
+ .editorial-book-picker{padding:13px}
+ .editorial-picker-heading{gap:12px}
+ .editorial-book-options{max-height:250px}
+ .editorial-selected-head{align-items:flex-start}
+ .editorial-list-toolbar{align-items:stretch;flex-direction:column;padding:17px}
+ .editorial-list-toolbar .categories-search{width:100%}
+ .editorial-list-grid{padding:12px}
+ .editorial-list-card{min-height:145px}
+ .editorial-list-card>img,.editorial-list-art{flex-basis:91px;width:91px;min-height:145px}
+ .editorial-list-card-body{padding:11px}
+ .editorial-list-card h3{font-size:12px}
+ .editorial-list-card .row-actions{gap:3px}
+ .editorial-list-card .row-actions button{width:27px;height:27px}
+ .editorial-admin-page .form-actions{align-items:stretch;flex-direction:column-reverse}
+ .editorial-admin-page .form-actions button{width:100%}
+}
