@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   CloudUpload,
+  Activity,
   ImagePlus,
   FileText,
   BookOpen,
@@ -51,7 +52,7 @@ export default function UploadsPage({ onNotice }) {
 
     const { data, error } = await supabase
       .from('books')
-      .select('id, title, author, cover_url, file_url')
+      .select('id, title, author, cover_url, file_url, updated_at')
       .order('title')
 
     if (error) {
@@ -759,6 +760,191 @@ export default function UploadsPage({ onNotice }) {
           background: #0b111b;
         }
 
+        .bp-upload .bp-inventory {
+          padding: 19px;
+          margin-bottom: 19px;
+          border: 1px solid var(--line);
+          border-radius: 14px;
+          background: linear-gradient(145deg, var(--panel), #090e17);
+        }
+
+        .bp-upload .bp-inventory-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-bottom: 15px;
+        }
+
+        .bp-upload .bp-inventory-heading h2 {
+          margin: 0;
+          color: var(--white);
+          font: 800 13px 'Manrope', sans-serif;
+        }
+
+        .bp-upload .bp-inventory-heading p {
+          margin: 5px 0 0;
+          color: var(--muted);
+          font-size: 10px;
+          line-height: 1.5;
+        }
+
+        .bp-upload .bp-inventory-refresh,
+        .bp-upload .bp-inventory-select {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 34px;
+          padding: 0 11px;
+          color: #c8dcf7;
+          border: 1px solid #29466a;
+          border-radius: 8px;
+          background: #101d2d;
+          font-size: 10px;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .bp-upload .bp-inventory-refresh:disabled {
+          opacity: .55;
+          cursor: not-allowed;
+        }
+
+        .bp-upload .bp-inventory-stats {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 9px;
+          margin-bottom: 13px;
+        }
+
+        .bp-upload .bp-inventory-stats > div {
+          min-width: 0;
+          padding: 12px;
+          border: 1px solid rgba(49,136,255,.13);
+          border-radius: 9px;
+          background: rgba(49,136,255,.045);
+        }
+
+        .bp-upload .bp-inventory-stats span,
+        .bp-upload .bp-inventory-stats strong {
+          display: block;
+        }
+
+        .bp-upload .bp-inventory-stats span {
+          color: var(--muted);
+          font-size: 9px;
+          line-height: 1.4;
+        }
+
+        .bp-upload .bp-inventory-stats strong {
+          margin-top: 5px;
+          color: #eaf3ff;
+          font: 800 20px 'Manrope', sans-serif;
+        }
+
+        .bp-upload .bp-inventory-list {
+          display: grid;
+          gap: 7px;
+        }
+
+        .bp-upload .bp-inventory-row {
+          display: grid;
+          grid-template-columns: minmax(150px, 1fr) auto auto;
+          align-items: center;
+          gap: 12px;
+          padding: 11px 12px;
+          border: 1px solid var(--line);
+          border-radius: 9px;
+          background: rgba(5,10,17,.35);
+        }
+
+        .bp-upload .bp-inventory-book {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          min-width: 0;
+          color: #70afff;
+        }
+
+        .bp-upload .bp-inventory-book > div {
+          min-width: 0;
+        }
+
+        .bp-upload .bp-inventory-book strong,
+        .bp-upload .bp-inventory-book span {
+          display: block;
+          overflow-wrap: anywhere;
+        }
+
+        .bp-upload .bp-inventory-book strong {
+          color: #e8f1ff;
+          font-size: 10px;
+        }
+
+        .bp-upload .bp-inventory-book span {
+          margin-top: 3px;
+          color: var(--muted);
+          font-size: 9px;
+        }
+
+        .bp-upload .bp-inventory-assets {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+
+        .bp-upload .bp-inventory-assets span {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 5px 7px;
+          border-radius: 6px;
+          font-size: 9px;
+          white-space: nowrap;
+        }
+
+        .bp-upload .bp-asset-ready {
+          color: #85ddb3;
+          border: 1px solid rgba(53,212,154,.17);
+          background: rgba(53,212,154,.06);
+        }
+
+        .bp-upload .bp-asset-missing {
+          color: #f0bd79;
+          border: 1px solid rgba(240,189,121,.17);
+          background: rgba(240,189,121,.06);
+        }
+
+        .bp-upload .bp-inventory-empty {
+          padding: 15px;
+          color: var(--muted);
+          font-size: 10px;
+          text-align: center;
+        }
+
+        @media (max-width: 720px) {
+          .bp-upload .bp-inventory-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .bp-upload .bp-inventory-row {
+            grid-template-columns: minmax(0, 1fr) auto;
+          }
+
+          .bp-upload .bp-inventory-assets {
+            grid-column: 1 / -1;
+            grid-row: 2;
+          }
+
+          .bp-upload .bp-inventory-select {
+            grid-column: 2;
+            grid-row: 1;
+          }
+        }
+
         .bp-upload .bp-footer {
           padding-top: 22px;
           color: #64748a;
@@ -943,7 +1129,55 @@ export default function UploadsPage({ onNotice }) {
         </div>
       </div>
 
-      <form className="bp-panel" onSubmit={handleUpload}>
+      <section className="bp-inventory">
+        <div className="bp-inventory-heading">
+          <div>
+            <h2>Arquivos vinculados ao catálogo</h2>
+            <p>Confira rapidamente quais livros já possuem capa e PDF cadastrados.</p>
+          </div>
+          <button type="button" className="bp-inventory-refresh" onClick={loadBooks} disabled={loading || uploading}>
+            <Activity size={14} /> Atualizar inventário
+          </button>
+        </div>
+
+        <div className="bp-inventory-stats">
+          <div><span>Livros cadastrados</span><strong>{loading ? '—' : books.length}</strong></div>
+          <div><span>Capas vinculadas</span><strong>{loading ? '—' : books.filter(book => Boolean(book.cover_url)).length}</strong></div>
+          <div><span>PDFs vinculados</span><strong>{loading ? '—' : books.filter(book => Boolean(book.file_url)).length}</strong></div>
+          <div><span>Arquivos pendentes</span><strong>{loading ? '—' : books.filter(book => !book.cover_url || !book.file_url).length}</strong></div>
+        </div>
+
+        <div className="bp-inventory-list">
+          {loading ? (
+            <div className="bp-inventory-empty">Carregando inventário de arquivos...</div>
+          ) : books.length === 0 ? (
+            <div className="bp-inventory-empty">Nenhum livro cadastrado no catálogo.</div>
+          ) : books.map(book => (
+            <div className="bp-inventory-row" key={book.id}>
+              <div className="bp-inventory-book">
+                <BookOpen size={16} />
+                <div><strong>{book.title}</strong><span>{book.author || 'Autor não informado'}</span></div>
+              </div>
+              <div className="bp-inventory-assets">
+                <span className={book.cover_url ? 'bp-asset-ready' : 'bp-asset-missing'}>
+                  <ImagePlus size={13} /> Capa {book.cover_url ? 'vinculada' : 'pendente'}
+                </span>
+                <span className={book.file_url ? 'bp-asset-ready' : 'bp-asset-missing'}>
+                  <FileText size={13} /> PDF {book.file_url ? 'vinculado' : 'pendente'}
+                </span>
+              </div>
+              <button type="button" className="bp-inventory-select" onClick={() => {
+                setBookId(book.id)
+                setError('')
+                setSuccess('')
+                document.getElementById('bp-upload-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}>Gerenciar</button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <form id="bp-upload-form" className="bp-panel" onSubmit={handleUpload}>
         <div className="bp-section-heading">
           <div className="bp-section-icon">
             <BookOpen size={18} />
