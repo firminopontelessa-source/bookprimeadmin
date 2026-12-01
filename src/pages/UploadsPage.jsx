@@ -15,7 +15,6 @@ import {
   ChevronDown
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { storageSupabase } from '../lib/storageSupabase'
 
 const BUCKET = 'book-prime-files'
 
@@ -96,21 +95,27 @@ export default function UploadsPage({ onNotice }) {
   }
 
   async function uploadFile(file, folder) {
-    const extension = getExtension(file)
-    const uniqueName = `${crypto.randomUUID()}.${extension}`
-    const path = `${folder}/${bookId}/${uniqueName}`
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+    if (sessionError || !sessionData?.session?.access_token) {
+      throw new Error('Sua sessão expirou. Entre novamente no painel.')
+    }
 
-    const { error } = await storageSupabase.storage
-      .from(BUCKET)
-      .upload(path, file, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: file.type
-      })
+    const form = new FormData()
+    form.append('bookId', bookId)
+    form.append('folder', folder)
+    form.append('file', file)
 
-    if (error) throw error
-
-    return path
+    const response = await fetch('https://book-prime.kaiservlogg.workers.dev/api/admin/storage/upload', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${sessionData.session.access_token}`
+      },
+      body: form
+    })
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(result.error || 'Não foi possível enviar o arquivo.')
+    if (!result.path) throw new Error('O armazenamento não retornou o caminho do arquivo.')
+    return result.path
   }
 
   async function handleUpload(event) {
@@ -126,10 +131,6 @@ export default function UploadsPage({ onNotice }) {
     const updates = {}
 
     try {
-      if (!storageSupabase) {
-        throw new Error('O armazenamento secundário ainda não está configurado no painel.')
-      }
-
       const selectedBook = books.find(book => book.id === bookId)
 
       if (!selectedBook) {
@@ -170,15 +171,17 @@ export default function UploadsPage({ onNotice }) {
       )
 
       if (removableOldPaths.length) {
-        const { error: removeError } = await storageSupabase.storage
-          .from(BUCKET)
-          .remove(removableOldPaths)
-
-        if (removeError) {
-          console.error(
-            'Não foi possível remover arquivos antigos:',
-            removeError
-          )
+        const { data: sessionData } = await supabase.auth.getSession()
+        const removal = await fetch('https://book-prime.kaiservlogg.workers.dev/api/admin/storage/delete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData?.session?.access_token || ''}`
+          },
+          body: JSON.stringify({ paths: removableOldPaths })
+        })
+        if (!removal.ok) {
+          console.warn('Não foi possível remover arquivos antigos:', await removal.text())
         }
       }
 
@@ -195,7 +198,15 @@ export default function UploadsPage({ onNotice }) {
       onNotice?.('Upload concluído com sucesso.')
     } catch (err) {
       if (uploadedPaths.length) {
-        await storageSupabase.storage.from(BUCKET).remove(uploadedPaths)
+        const { data: sessionData } = await supabase.auth.getSession()
+        await fetch('https://book-prime.kaiservlogg.workers.dev/api/admin/storage/delete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionData?.session?.access_token || ''}`
+          },
+          body: JSON.stringify({ paths: uploadedPaths })
+        }).catch(() => {})
       }
 
       setError('Erro no upload: ' + err.message)
