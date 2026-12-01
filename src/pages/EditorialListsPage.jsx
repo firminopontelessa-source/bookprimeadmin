@@ -10,6 +10,7 @@ const emptyForm = { title: '', description: '', cover_url: '', is_active: false,
 export default function EditorialListsPage({ onNotice }) {
   const [lists, setLists] = useState([])
   const [books, setBooks] = useState([])
+  const [coverUrls, setCoverUrls] = useState({})
   const [relations, setRelations] = useState([])
   const [form, setForm] = useState(emptyForm)
   const [selectedBooks, setSelectedBooks] = useState([])
@@ -37,8 +38,27 @@ export default function EditorialListsPage({ onNotice }) {
       onNotice?.('Erro ao carregar listas personalizadas: ' + detail)
     } else {
       setLists(listResult.data || [])
-      setBooks(bookResult.data || [])
+      const loadedBooks = bookResult.data || []
+      setBooks(loadedBooks)
       setRelations(relationResult.data || [])
+
+      // O bucket é privado: resolver caminhos das capas pelo Worker.
+      const paths = [...new Set(loadedBooks.map(book => book.cover_url).filter(path =>
+        typeof path === 'string' && path.startsWith('covers/') && !path.includes('..')
+      ))]
+      const signedEntries = await Promise.all(paths.map(async path => {
+        try {
+          const response = await fetch(
+            'https://book-prime.kaiservlogg.workers.dev/api/storage/cover-url?path=' + encodeURIComponent(path)
+          )
+          if (!response.ok) return [path, '']
+          const result = await response.json()
+          return [path, result.signedUrl || '']
+        } catch {
+          return [path, '']
+        }
+      }))
+      setCoverUrls(Object.fromEntries(signedEntries))
     }
     setLoading(false)
   }
@@ -254,7 +274,7 @@ export default function EditorialListsPage({ onNotice }) {
                   <label className="editorial-book-option" key={book.id}>
                     <input type="checkbox" checked={selectedBooks.includes(book.id)} onChange={() => toggleBook(book.id)} />
                     <span className="editorial-checkmark" />
-                    {book.cover_url ? <img className="editorial-book-thumb" src={book.cover_url} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /> : <span className="editorial-book-thumb editorial-book-thumb-empty"><BookOpen size={16} /></span>}
+                    {book.cover_url ? <img className="editorial-book-thumb" src={coverUrls[book.cover_url] || ''} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /> : <span className="editorial-book-thumb editorial-book-thumb-empty"><BookOpen size={16} /></span>}
                     <span className="editorial-book-option-copy"><strong>{book.title}</strong><small>{book.author || 'Autor não informado'}</small></span>
                   </label>
                 ))
@@ -268,7 +288,7 @@ export default function EditorialListsPage({ onNotice }) {
                   if (!book) return null
                   return <div className="editorial-selected-row" key={id}>
                     <span className="editorial-order">{String(index + 1).padStart(2, '0')}</span>
-                    {book.cover_url ? <img className="editorial-selected-thumb" src={book.cover_url} alt="" loading="lazy" /> : <span className="editorial-selected-thumb editorial-book-thumb-empty"><BookOpen size={14} /></span>}
+                    {book.cover_url ? <img className="editorial-selected-thumb" src={coverUrls[book.cover_url] || ''} alt="" loading="lazy" /> : <span className="editorial-selected-thumb editorial-book-thumb-empty"><BookOpen size={14} /></span>}
                     <div><strong>{book.title}</strong><small>{book.author || 'Autor não informado'}</small></div>
                     <div className="row-actions">
                       <button type="button" title="Mover para cima" disabled={index === 0} onClick={() => moveBook(index, -1)}><ChevronUp size={15} /></button>
