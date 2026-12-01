@@ -31,8 +31,10 @@ export default function EditorialListsPage({ onNotice }) {
     const failed = listResult.error || bookResult.error || relationResult.error
     if (failed) {
       console.error('Erro ao carregar listas editoriais:', failed)
-      setFeedback('Não foi possível carregar as listas. Verifique a conexão e as permissões do painel.')
-      onNotice?.('Erro ao carregar listas personalizadas: ' + failed.message)
+      const failedTable = listResult.error ? 'editorial_lists' : bookResult.error ? 'books' : 'editorial_list_books'
+      const detail = `[${failedTable}] ${failed.code || 'ERRO'}: ${failed.message || 'Falha desconhecida'}${failed.details ? ' — ' + failed.details : ''}`
+      setFeedback('Falha ao carregar: ' + detail)
+      onNotice?.('Erro ao carregar listas personalizadas: ' + detail)
     } else {
       setLists(listResult.data || [])
       setBooks(bookResult.data || [])
