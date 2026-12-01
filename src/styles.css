@@ -2581,3 +2581,43 @@ tbody tr:hover {
 .support-empty p { max-width: 430px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .support-error { margin: 12px 0; padding: 12px 14px; border: 1px solid rgba(255,101,120,.25); border-radius: 10px; color: #ffb6c0; background: rgba(255,101,120,.08); font-size: 12px; }
 @media (max-width: 700px) { .support-stats-grid { grid-template-columns: 1fr; gap: 9px; } .support-stat-card { padding: 14px 16px; } .support-stat-card strong { font-size: 22px; } .support-inbox-panel { padding: 15px; } .support-toolbar { align-items: stretch; flex-direction: column; } .support-search { width: 100%; } .support-message-top { flex-direction: column; } .support-message-top time { text-align: left; } .support-message-actions { align-items: flex-start; flex-direction: column; } .support-message-actions > div { width: 100%; justify-content: space-between; flex-wrap: wrap; } }
+
+
+/* ALERTAS DE NOVAS MENSAGENS DE ATENDIMENTO */
+.support-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  margin-left: auto;
+  padding: 0 5px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 999px;
+  background: #e34d68;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.support-notification-button { position: relative; }
+.support-topbar-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  color: #fff;
+  border: 2px solid #0b111c;
+  border-radius: 999px;
+  background: #e34d68;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
