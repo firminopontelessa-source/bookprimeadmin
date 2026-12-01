@@ -354,8 +354,44 @@ function AdminPanel({ onLogout, userEmail }) {
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
   const [categories, setCategories] = useState([])
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0)
 
   const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    let active = true
+    let previousCount = null
+
+    const checkNewSupportMessages = async () => {
+      const { count, error } = await supabase
+        .from('support_messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'new')
+
+      if (!active || error) return
+      const nextCount = count || 0
+      if (previousCount !== null && nextCount > previousCount) {
+        const difference = nextCount - previousCount
+        setNotice(`${difference} nova${difference > 1 ? 's' : ''} mensagem${difference > 1 ? 'ns' : ''} recebida${difference > 1 ? 's' : ''} no atendimento.`)
+      }
+      previousCount = nextCount
+      setUnreadSupportCount(nextCount)
+    }
+
+    void checkNewSupportMessages()
+    const interval = window.setInterval(checkNewSupportMessages, 30000)
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void checkNewSupportMessages()
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -442,6 +478,11 @@ function AdminPanel({ onLogout, userEmail }) {
     >
       <Icon size={18} strokeWidth={1.8} />
       <span>{label}</span>
+      {label === 'Atendimento' && unreadSupportCount > 0 && (
+        <span className="support-nav-badge" aria-label={`${unreadSupportCount} mensagens novas`}>
+          {unreadSupportCount > 99 ? '99+' : unreadSupportCount}
+        </span>
+      )}
       {vip && <span className="vip-dot" />}
     </NavLink>
   ))
@@ -540,10 +581,13 @@ function AdminPanel({ onLogout, userEmail }) {
             </label>
 
             <button
-              className="icon-button notification"
-              onClick={() => setNotice('Você está em dia. Não há novas notificações.')}
+              className="icon-button notification support-notification-button"
+              onClick={() => navigate('/atendimento')}
+              title={unreadSupportCount > 0 ? `${unreadSupportCount} mensagens novas no atendimento` : 'Abrir atendimento'}
+              aria-label={unreadSupportCount > 0 ? `Abrir atendimento, ${unreadSupportCount} mensagens novas` : 'Abrir atendimento'}
             >
-              <Bell size={18} /><i />
+              <Bell size={18} />
+              {unreadSupportCount > 0 && <span className="support-topbar-badge">{unreadSupportCount > 99 ? '99+' : unreadSupportCount}</span>}
             </button>
 
             <button
