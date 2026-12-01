@@ -652,6 +652,8 @@ function AdminPanel({ onLogout, userEmail }) {
 
           <Route path="/usuarios" element={<UsersPage onNotice={setNotice} />} />
 
+          <Route path="/vip" element={<UsersPage supportersOnly />} />
+
           <Route
             path="/notificacoes"
             element={<NotificationAdminPage onNotice={setNotice} />}
@@ -1628,8 +1630,9 @@ function CategoriesPage({ categories, onSave, onNotice }) {
 // USUÁRIOS — GESTÃO DE LEITORES E BIBLIOTECA
 // ======================================================
 
-function UsersPage() {
+function UsersPage({ supportersOnly = false }) {
   const [searchTerm, setSearchTerm] = useState('')
+  const [manualPlan, setManualPlan] = useState('monthly')
   const [readers, setReaders] = useState([])
   const [vipReaderIds, setVipReaderIds] = useState([])
   const [reader, setReader] = useState(null)
@@ -1779,10 +1782,16 @@ function UsersPage() {
       .from('vip_subscriptions')
       .insert({
         user_id: reader.id,
-        plan_name: 'VIP',
+        plan_name: manualPlan === 'monthly' ? 'VIP Mensal' : manualPlan === 'annual' ? 'VIP Anual' : 'VIP Vitalício',
+        billing_type: manualPlan,
+        payment_provider: 'manual',
         status: 'active',
         started_at: new Date().toISOString(),
-        expires_at: null
+        expires_at: manualPlan === 'monthly'
+          ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+          : manualPlan === 'annual'
+            ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+            : null
       })
       .select('id, plan_name, status, started_at, expires_at')
       .single()
@@ -1791,7 +1800,8 @@ function UsersPage() {
       setError('Não foi possível ativar o apoio: ' + insertError.message)
     } else {
       setVipSubscription(data)
-      setMessage('Apoiador ativado para este leitor com sucesso.')
+      setVipReaderIds(previous => previous.includes(reader.id) ? previous : [...previous, reader.id])
+      setMessage('Apoiador ativado manualmente com o plano selecionado.')
     }
     setSaving(false)
   }
@@ -1818,6 +1828,7 @@ function UsersPage() {
   }
 
   const filteredReaders = readers.filter(profile => {
+    if (supportersOnly && !vipReaderIds.includes(profile.id)) return false
     const term = searchTerm.trim().toLowerCase()
     if (!term) return true
     return (profile.full_name || '').toLowerCase().includes(term) ||
@@ -1828,9 +1839,9 @@ function UsersPage() {
     <div className="content reader-management">
       <div className="welcome-row">
         <div>
-          <div className="eyebrow"><Users size={14} /> GESTÃO DE LEITORES</div>
-          <h1>Gestão de leitores</h1>
-          <p>Consulte os cadastros e gerencie o status de apoiador dos leitores.</p>
+          <div className="eyebrow"><Crown size={14} /> {supportersOnly ? 'GESTÃO DE APOIADORES' : 'GESTÃO DE LEITORES'}</div>
+          <h1>{supportersOnly ? 'Apoiadores' : 'Gestão de leitores'}</h1>
+          <p>{supportersOnly ? 'Acompanhe os apoiadores ativos e gerencie concessões manuais de VIP.' : 'Consulte os cadastros e gerencie o status de apoiador dos leitores.'}</p>
         </div>
       </div>
 
@@ -1866,8 +1877,8 @@ function UsersPage() {
       <section className="panel library-panel reader-list-panel">
         <div className="library-toolbar">
           <div>
-            <h2>Todos os leitores</h2>
-            <p>{loadingReaders ? 'Carregando cadastros...' : readers.length + ' leitor(es) cadastrado(s)'}</p>
+            <h2>{supportersOnly ? 'Apoiadores ativos' : 'Todos os leitores'}</h2>
+            <p>{loadingReaders ? 'Carregando cadastros...' : (supportersOnly ? filteredReaders.length + ' apoiador(es) ativo(s)' : readers.length + ' leitor(es) cadastrado(s)')}</p>
           </div>
           <button type="button" className="outline-button reader-refresh-button" onClick={loadReaders} disabled={loadingReaders}>
             <Activity size={14} /> Atualizar lista
@@ -1877,7 +1888,7 @@ function UsersPage() {
           {loadingReaders ? (
             <div className="empty-state">Carregando leitores...</div>
           ) : readers.length === 0 ? (
-            <div className="empty-state">Nenhum leitor cadastrado foi encontrado.</div>
+            <div className="empty-state">{supportersOnly ? 'Nenhum apoiador ativo foi encontrado.' : 'Nenhum leitor cadastrado foi encontrado.'}</div>
           ) : filteredReaders.length === 0 ? (
             <div className="empty-state">Nenhum leitor corresponde à pesquisa.</div>
           ) : (
@@ -1936,9 +1947,19 @@ function UsersPage() {
                 <ShieldCheck size={16} /> {saving ? 'Salvando...' : 'Remover apoiador'}
               </button>
             ) : (
-              <button type="button" className="reader-vip-grant" onClick={grantVip} disabled={saving}>
-                <Crown size={16} /> {saving ? 'Salvando...' : 'Ativar apoiador'}
-              </button>
+              <div className="reader-manual-vip">
+                <label className="field">
+                  <span>Plano para ativação manual</span>
+                  <select value={manualPlan} onChange={event => setManualPlan(event.target.value)} disabled={saving}>
+                    <option value="monthly">Leitor — Mensal (30 dias)</option>
+                    <option value="annual">Duque/Duquesa — Anual (365 dias)</option>
+                    <option value="lifetime">Deus/Deusa da Biblioteca — Vitalício</option>
+                  </select>
+                </label>
+                <button type="button" className="reader-vip-grant" onClick={grantVip} disabled={saving}>
+                  <Crown size={16} /> {saving ? 'Salvando...' : 'Ativar VIP manual'}
+                </button>
+              </div>
             )}
           </div>
         </section>
