@@ -165,8 +165,9 @@ async function requestAdminApi(path, options = {}) {
       ...(options.body && typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {})
     }
   })
-  const result = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(result.error || 'Não foi possível concluir a solicitação.')
+  const contentType = response.headers.get('content-type') || ''
+  const result = contentType.includes('application/json') ? await response.json().catch(() => ({})) : {}
+  if (!response.ok || !contentType.includes('application/json')) throw new Error(result.error || 'O serviço administrativo ainda não está atualizado.')
   return result
 }
 
@@ -190,10 +191,19 @@ function App() {
         const accessResponse = await fetch(`${ADMIN_API}/api/admin/access`, {
           headers: { Authorization: `Bearer ${currentSession.access_token}` }
         })
-        const access = await accessResponse.json().catch(() => ({}))
-        if (!accessResponse.ok) throw new Error(access.error || 'Conta sem permissão administrativa.')
+        const contentType = accessResponse.headers.get('content-type') || ''
+        const access = contentType.includes('application/json') ? await accessResponse.json().catch(() => ({})) : {}
+        if (!accessResponse.ok && accessResponse.status !== 404) throw new Error(access.error || 'Conta sem permissão administrativa.')
         if (!active) return
-        if (!['owner', 'admin'].includes(access.role)) throw new Error('Conta sem permissão administrativa.')
+        if (!['owner', 'admin'].includes(access.role)) {
+          const email = currentSession.user?.email?.trim().toLowerCase()
+          if (email !== ADMIN_EMAIL || (accessResponse.ok && contentType.includes('application/json'))) {
+            throw new Error(access.error || 'Conta sem permissão administrativa.')
+          }
+          setSession(currentSession)
+          setAdminAccess({ role: 'owner', email, allowNewAdmins: false, backendPending: true })
+          return
+        }
         setSession(currentSession)
         setAdminAccess(access)
       } catch (error) {
