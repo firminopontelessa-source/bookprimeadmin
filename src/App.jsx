@@ -674,220 +674,176 @@ function AdminPanel({ onLogout, userEmail }) {
 
 function Dashboard({ onNotice }) {
   const [books, setBooks] = useState([])
+  const [stats, setStats] = useState({ readers: 0, supporters: 0, newMessages: 0 })
+  const [weekly, setWeekly] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const loadDashboard = async () => {
+    setLoading(true)
+    setError('')
+
+    const since = new Date()
+    since.setDate(since.getDate() - 6)
+    since.setHours(0, 0, 0, 0)
+    const sinceIso = since.toISOString()
+
+    const [booksResult, readersCountResult, readersWeekResult, supportersResult, messagesResult, booksWeekResult] = await Promise.all([
+      supabase.from('books').select('*').order('created_at', { ascending: false }),
+      supabase.from('profiles').select('id', { count: 'exact', head: true }),
+      supabase.from('profiles').select('created_at').gte('created_at', sinceIso),
+      supabase.from('vip_subscriptions').select('user_id, expires_at').eq('status', 'active'),
+      supabase.from('support_messages').select('id', { count: 'exact', head: true }).eq('status', 'new'),
+      supabase.from('books').select('created_at').gte('created_at', sinceIso)
+    ])
+
+    if (booksResult.error) {
+      setError('Não foi possível carregar os livros: ' + booksResult.error.message)
+      setBooks([])
+    } else {
+      const mappedBooks = await Promise.all((booksResult.data || []).map(async book => {
+        const mapped = mapBookFromDatabase(book)
+        if (book.cover_url) {
+          if (book.cover_url.startsWith('http')) {
+            mapped.coverDisplayUrl = book.cover_url
+          } else {
+            const { data: signedData, error: signedError } = await storageSupabase.storage
+              .from(BUCKET)
+              .createSignedUrl(book.cover_url, 3600)
+            if (!signedError) mapped.coverDisplayUrl = signedData?.signedUrl || ''
+            else console.error('Erro ao gerar URL da capa:', signedError.message)
+          }
+        }
+        return mapped
+      }))
+      setBooks(mappedBooks)
+    }
+
+    const queryErrors = [readersCountResult.error, readersWeekResult.error, supportersResult.error, messagesResult.error, booksWeekResult.error].filter(Boolean)
+    if (queryErrors.length) {
+      console.error('Erro ao carregar indicadores do Dashboard:', queryErrors.map(item => item.message))
+    }
+
+    const now = Date.now()
+    const activeSupporters = (supportersResult.data || []).filter(item =>
+      !item.expires_at || new Date(item.expires_at).getTime() > now
+    )
+    setStats({
+      readers: readersCountResult.count ?? 0,
+      supporters: new Set(activeSupporters.map(item => item.user_id)).size,
+      newMessages: messagesResult.count ?? 0
+    })
+
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(since)
+      date.setDate(since.getDate() + index)
+      const key = date.toISOString().slice(0, 10)
+      const label = date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
+      return {
+        key,
+        label: label.charAt(0).toUpperCase() + label.slice(1),
+        readers: (readersWeekResult.data || []).filter(item => item.created_at?.slice(0, 10) === key).length,
+        books: (booksWeekResult.data || []).filter(item => item.created_at?.slice(0, 10) === key).length
+      }
+    })
+    setWeekly(days)
+    setLoading(false)
+  }
+
   useEffect(() => {
     let active = true
-
-    const loadDashboardBooks = async () => {
-      setLoading(true)
-      setError('')
-
-      const { data, error } = await supabase
-        .from('books')
-        .select('*')
-        .order('created_at', { ascending: false })
-
+    const run = async () => {
+      await loadDashboard()
       if (!active) return
-
-      if (error) {
-        setError('Não foi possível carregar os livros: ' + error.message)
-        setLoading(false)
-        return
-      }
-
-      const mappedBooks = await Promise.all(
-        (data || []).map(async book => {
-          const mapped = mapBookFromDatabase(book)
-
-          if (book.cover_url) {
-            if (book.cover_url.startsWith('http')) {
-              mapped.coverDisplayUrl = book.cover_url
-            } else {
-              const { data: signedData, error: signedError } =
-                await storageSupabase.storage
-                  .from(BUCKET)
-                  .createSignedUrl(book.cover_url, 3600)
-
-              if (!signedError) {
-                mapped.coverDisplayUrl = signedData?.signedUrl || ''
-              } else {
-                console.error('Erro ao gerar URL da capa:', signedError.message)
-              }
-            }
-          }
-
-          return mapped
-        })
-      )
-
-      if (active) {
-        setBooks(mappedBooks)
-        setLoading(false)
-      }
     }
-
-    loadDashboardBooks()
-
-    return () => {
-      active = false
-    }
+    run()
+    return () => { active = false }
   }, [])
 
-  const publishedCount = books.filter(
-    book => book.status === 'Publicado'
-  ).length
-
-  const processingCount = books.filter(
-    book => book.status === 'Processando'
-  ).length
+  const publishedCount = books.filter(book => book.status === 'Publicado').length
+  const processingCount = books.filter(book => book.status === 'Processando').length
+  const maxWeekly = Math.max(1, ...weekly.flatMap(day => [day.readers, day.books]))
 
   return (
     <div className="content">
       <div className="welcome-row">
         <div>
-          <div className="eyebrow">
-            <Sparkles size={14} /> VISÃO GERAL
-          </div>
+          <div className="eyebrow"><Sparkles size={14} /> VISÃO GERAL</div>
           <h1>Bem-vindo de volta.</h1>
           <p>Acompanhe e gerencie sua biblioteca em um só lugar.</p>
         </div>
-        <Link className="primary-button" to="/livros/novo">
-          <Plus size={17} /> Adicionar livro
-        </Link>
+        <div className="welcome-actions">
+          <button className="outline-button" onClick={loadDashboard} disabled={loading}>
+            <Activity size={15} /> {loading ? 'Atualizando...' : 'Atualizar dados'}
+          </button>
+          <Link className="primary-button" to="/livros/novo">
+            <Plus size={17} /> Adicionar livro
+          </Link>
+        </div>
       </div>
 
       <section className="stats-grid">
-        <Stat
-          icon={BookOpen}
-          label="Total de livros"
-          value={loading ? '...' : books.length.toLocaleString('pt-BR')}
-          change={`${publishedCount} publicados`}
-          detail={`${processingCount} em processamento`}
-        />
-        <Stat
-          icon={Users}
-          label="Usuários cadastrados"
-          value="—"
-          change="Em breve"
-          detail="Dados ainda não integrados"
-        />
-        <Stat
-          icon={Crown}
-          label="Apoiadores"
-          value="—"
-          change="Em breve"
-          detail="Dados ainda não integrados"
-        />
-        <Stat
-          icon={Eye}
-          label="Leituras realizadas"
-          value="—"
-          change="Em breve"
-          detail="Dados ainda não integrados"
-        />
+        <Stat icon={BookOpen} label="Total de livros" value={loading ? '...' : books.length.toLocaleString('pt-BR')} change={`${publishedCount} publicados`} detail={`${processingCount} em processamento`} />
+        <Stat icon={Users} label="Usuários cadastrados" value={loading ? '...' : stats.readers.toLocaleString('pt-BR')} change="Contas registradas" detail="Total de leitores" />
+        <Stat icon={Crown} label="Apoiadores ativos" value={loading ? '...' : stats.supporters.toLocaleString('pt-BR')} change="Assinaturas válidas" detail="Mensal, anual e vitalício" />
+        <Stat icon={Mail} label="Mensagens novas" value={loading ? '...' : stats.newMessages.toLocaleString('pt-BR')} change="Aguardando atendimento" detail="Mensagens não respondidas" />
       </section>
+
+      {error && <div className="empty-state">{error}</div>}
 
       <section className="middle-grid">
         <div className="panel analytics-panel">
           <div className="panel-heading">
             <div>
-              <h2>Visão de crescimento</h2>
-              <p>Atividade da biblioteca ao longo do tempo</p>
+              <h2>Novos cadastros</h2>
+              <p>Livros e leitores adicionados nos últimos 7 dias</p>
             </div>
-            <select defaultValue="Últimos 7 dias">
-              <option>Últimos 7 dias</option>
-              <option>Últimos 30 dias</option>
-              <option>Últimos 12 meses</option>
-            </select>
           </div>
-
           <div className="chart-legend">
-            <span><i className="legend-blue" /> Leituras</span>
-            <span><i className="legend-purple" /> Novos usuários</span>
+            <span><i className="legend-blue" /> Novos livros</span>
+            <span><i className="legend-purple" /> Novos leitores</span>
           </div>
-
-          <div className="chart">
-            <div className="y-labels">
-              <span>5k</span><span>4k</span><span>3k</span>
-              <span>2k</span><span>1k</span><span>0</span>
-            </div>
-            <div className="chart-plot">
-              {[0, 1, 2, 3, 4, 5].map(n => (
-                <div className="grid-line" key={n} />
-              ))}
-              <svg viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico ilustrativo de crescimento">
-                <defs>
-                  <linearGradient id="areaBlue" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="#2685ff" stopOpacity=".25" />
-                    <stop offset="100%" stopColor="#2685ff" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20 L700 210 L0 210Z" fill="url(#areaBlue)" />
-                <path d="M0 166 C45 153 60 160 100 135 S165 145 200 116 S260 130 300 94 S365 110 400 78 S465 91 500 60 S565 83 600 45 S660 53 700 20" fill="none" stroke="#368cff" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-                <path d="M0 188 C55 181 70 190 100 174 S165 181 200 160 S265 170 300 151 S365 165 400 139 S465 151 500 130 S565 142 600 116 S660 125 700 105" fill="none" stroke="#9b83ff" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
-              </svg>
-              <div className="x-labels">
-                <span>Seg</span><span>Ter</span><span>Qua</span>
-                <span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+          <div className="weekly-activity">
+            {weekly.map(day => (
+              <div className="weekly-day" key={day.key}>
+                <div className="weekly-bars">
+                  <div className="weekly-bar books-bar" title={`${day.books} livros`} style={{ height: `${Math.max(4, day.books / maxWeekly * 100)}%` }} />
+                  <div className="weekly-bar readers-bar" title={`${day.readers} leitores`} style={{ height: `${Math.max(4, day.readers / maxWeekly * 100)}%` }} />
+                </div>
+                <small>{day.label}</small>
+                <span>{day.books + day.readers}</span>
               </div>
-            </div>
+            ))}
           </div>
+          {!loading && weekly.every(day => day.books === 0 && day.readers === 0) && (
+            <p className="chart-empty">Nenhum novo cadastro nos últimos 7 dias.</p>
+          )}
         </div>
 
         <div className="panel activity-panel">
           <div className="panel-heading">
             <div>
-              <h2>Atividade recente</h2>
-              <p>Resumo da biblioteca</p>
+              <h2>Atalhos de gestão</h2>
+              <p>Acompanhe o que precisa de atenção</p>
             </div>
-            <button
-              className="more-button"
-              onClick={() => onNotice('O histórico de atividades será integrado em breve.')}
-            >
-              <MoreHorizontal size={20} />
-            </button>
           </div>
-
           <div className="activity-list">
-            <div className="activity-item">
-              <div className="activity-icon blue">
-                <BookOpen size={16} />
-              </div>
-              <div>
-                <strong>Livros cadastrados</strong>
-                <small>{books.length} livro(s) no catálogo</small>
-              </div>
-            </div>
-
-            <div className="activity-item">
-              <div className="activity-icon green">
-                <CloudUpload size={16} />
-              </div>
-              <div>
-                <strong>Arquivos armazenados</strong>
-                <small>Gerencie seus arquivos em Uploads</small>
-              </div>
-            </div>
-
-            <div className="activity-item">
-              <div className="activity-icon purple">
-                <Users size={16} />
-              </div>
-              <div>
-                <strong>Usuários</strong>
-                <small>Integração pendente</small>
-              </div>
-            </div>
+            <Link className="activity-item" to="/atendimento">
+              <div className="activity-icon blue"><Mail size={16} /></div>
+              <div><strong>Atendimento</strong><small>{stats.newMessages} mensagem(ns) aguardando resposta</small></div>
+              <ArrowUpRight size={15} />
+            </Link>
+            <Link className="activity-item" to="/vip">
+              <div className="activity-icon purple"><Crown size={16} /></div>
+              <div><strong>Apoiadores</strong><small>{stats.supporters} apoiador(es) ativo(s)</small></div>
+              <ArrowUpRight size={15} />
+            </Link>
+            <Link className="activity-item" to="/usuarios">
+              <div className="activity-icon green"><Users size={16} /></div>
+              <div><strong>Leitores</strong><small>{stats.readers} conta(s) cadastrada(s)</small></div>
+              <ArrowUpRight size={15} />
+            </Link>
           </div>
-
-          <button
-            className="text-link"
-            onClick={() => onNotice('O histórico completo será desenvolvido em uma próxima etapa.')}
-          >
-            Histórico completo <ArrowUpRight size={14} />
-          </button>
         </div>
       </section>
 
@@ -898,39 +854,19 @@ function Dashboard({ onNotice }) {
               <h2>Livros recentes</h2>
               <p>Gerencie os títulos da sua biblioteca</p>
             </div>
-            <Link className="outline-button" to="/livros">
-              Ver biblioteca <ArrowUpRight size={14} />
-            </Link>
+            <Link className="outline-button" to="/livros">Ver biblioteca <ArrowUpRight size={14} /></Link>
           </div>
-
           <div className="table-wrap">
-            {loading ? (
-              <div className="empty-state">Carregando livros...</div>
-            ) : error ? (
-              <div className="empty-state">{error}</div>
-            ) : books.length === 0 ? (
-              <div className="empty-state">
-                Nenhum livro cadastrado ainda.
-              </div>
+            {loading ? <div className="empty-state">Carregando livros...</div> : error ? <div className="empty-state">{error}</div> : books.length === 0 ? (
+              <div className="empty-state">Nenhum livro cadastrado ainda.</div>
             ) : (
               <table>
-                <thead>
-                  <tr>
-                    <th>TÍTULO</th>
-                    <th>CATEGORIA</th>
-                    <th>STATUS</th>
-                    <th>LEITURAS</th>
-                  </tr>
-                </thead>
+                <thead><tr><th>TÍTULO</th><th>CATEGORIA</th><th>STATUS</th><th>LEITURAS</th></tr></thead>
                 <tbody>
                   {books.slice(0, 3).map(book => (
                     <tr key={book.id}>
                       <td><BookCell book={book} /></td>
-                      <td>
-                        <span className="category-pill">
-                          {book.category || '—'}
-                        </span>
-                      </td>
+                      <td><span className="category-pill">{book.category || '—'}</span></td>
                       <td><Status value={book.status} /></td>
                       <td className="reads">{book.reads}</td>
                     </tr>
@@ -940,7 +876,6 @@ function Dashboard({ onNotice }) {
             )}
           </div>
         </div>
-
         <StoragePanel />
       </section>
 
