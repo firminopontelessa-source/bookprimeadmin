@@ -2947,3 +2947,11 @@ tbody tr:hover {
  .editorial-book-thumb{flex-basis:34px;width:34px;height:47px}
  .editorial-selected-thumb{flex-basis:29px;width:29px;height:40px}
 }
+
+
+/* CAPA DAS LISTAS EDITORIAIS + DESTAQUE NA HOMEPAGE */
+.editorial-cover-preview{display:block;width:112px;height:148px;margin-top:12px;object-fit:cover;border:1px solid #31577f;border-radius:9px;background:#0b1421;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.editorial-admin-page .field input[type="file"]{min-height:42px;padding:9px 10px;color:#aebed3;border:1px dashed #31577f;background:#0a1421;font-size:10px}
+.editorial-home-toggle{border-color:rgba(90,157,255,.28);background:linear-gradient(100deg,rgba(77,145,255,.12),rgba(49,136,255,.035))}
+.editorial-home-badge{display:inline-flex;align-items:center;padding:4px 7px;color:#a9ceff;border:1px solid rgba(49,136,255,.25);border-radius:5px;background:rgba(49,136,255,.09);font-size:9px;font-weight:700}
+@media(max-width:720px){.editorial-cover-preview{width:96px;height:128px}}
