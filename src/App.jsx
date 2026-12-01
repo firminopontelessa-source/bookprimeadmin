@@ -1635,6 +1635,7 @@ function UsersPage({ supportersOnly = false }) {
   const [manualPlan, setManualPlan] = useState('monthly')
   const [readers, setReaders] = useState([])
   const [vipReaderIds, setVipReaderIds] = useState([])
+  const [vipSubscriptions, setVipSubscriptions] = useState([])
   const [reader, setReader] = useState(null)
   const [vipSubscription, setVipSubscription] = useState(null)
   const [loadingReaders, setLoadingReaders] = useState(true)
@@ -1646,7 +1647,7 @@ function UsersPage({ supportersOnly = false }) {
   const loadVipReaderIds = async () => {
     const { data, error } = await supabase
       .from('vip_subscriptions')
-      .select('user_id, expires_at')
+      .select('user_id, expires_at, plan_name, billing_type, started_at')
       .eq('status', 'active')
       .range(0, 999)
 
@@ -1656,9 +1657,9 @@ function UsersPage({ supportersOnly = false }) {
     }
 
     const now = Date.now()
-    setVipReaderIds((data || [])
-      .filter(item => !item.expires_at || new Date(item.expires_at).getTime() > now)
-      .map(item => item.user_id))
+    const activeSubscriptions = (data || []).filter(item => !item.expires_at || new Date(item.expires_at).getTime() > now)
+    setVipSubscriptions(activeSubscriptions)
+    setVipReaderIds(activeSubscriptions.map(item => item.user_id))
   }
 
   const loadReaders = async () => {
@@ -1822,6 +1823,8 @@ function UsersPage({ supportersOnly = false }) {
       setError('Não foi possível remover o status de apoiador: ' + updateError.message)
     } else {
       setVipSubscription(null)
+      setVipReaderIds(previous => previous.filter(id => id !== reader.id))
+      setVipSubscriptions(previous => previous.filter(item => item.user_id !== reader.id))
       setMessage('Status de apoiador removido deste leitor.')
     }
     setSaving(false)
@@ -1844,6 +1847,15 @@ function UsersPage({ supportersOnly = false }) {
           <p>{supportersOnly ? 'Acompanhe os apoiadores ativos e gerencie concessões manuais de VIP.' : 'Consulte os cadastros e gerencie o status de apoiador dos leitores.'}</p>
         </div>
       </div>
+
+      {supportersOnly && (
+        <section className="stats-grid">
+          <Stat icon={Crown} label="Apoiadores ativos" value={vipReaderIds.length.toLocaleString('pt-BR')} change="VIP ativo" detail="Assinaturas vigentes" />
+          <Stat icon={Users} label="Nível Leitor" value={vipSubscriptions.filter(item => item.billing_type === 'monthly' || (item.plan_name || '').toLowerCase().includes('mensal')).length.toLocaleString('pt-BR')} change="Mensal" detail="Apoio recorrente" />
+          <Stat icon={ShieldCheck} label="Nível Duque/Duquesa" value={vipSubscriptions.filter(item => item.billing_type === 'annual' || (item.plan_name || '').toLowerCase().includes('anual')).length.toLocaleString('pt-BR')} change="Anual" detail="Apoio de 12 meses" />
+          <Stat icon={Sparkles} label="Nível Deus da Biblioteca" value={vipSubscriptions.filter(item => item.billing_type === 'lifetime' || (item.plan_name || '').toLowerCase().includes('vital')).length.toLocaleString('pt-BR')} change="Vitalício" detail="Apoio permanente" />
+        </section>
+      )}
 
       <section className="panel reader-search-panel">
         <div className="form-section-title">
