@@ -1193,11 +1193,17 @@ function BookForm({ categories, onNotice }) {
       bookData.category_id = categoryData?.id || null
 
       let result
+      let newBookId = null
 
       if (editing) {
         result = await supabase.from('books').update(bookData).eq('id', id)
       } else {
-        result = await supabase.from('books').insert(bookData)
+        result = await supabase
+          .from('books')
+          .insert(bookData)
+          .select('id')
+          .single()
+        newBookId = result.data?.id || null
       }
 
       if (result.error) {
@@ -1205,10 +1211,42 @@ function BookForm({ categories, onNotice }) {
         return
       }
 
+      let notificationWarning = ''
+
+      // Ao cadastrar um livro já publicado, avisa todos os leitores.
+      // Edições e livros em processamento não geram notificações.
+      if (!editing && form.status === 'Publicado') {
+        try {
+          const { data: authData, error: authError } = await supabase.auth.getUser()
+          if (authError || !authData?.user) {
+            throw new Error('Não foi possível identificar o administrador.')
+          }
+          if (!newBookId) {
+            throw new Error('O livro foi salvo, mas seu identificador não foi retornado.')
+          }
+
+          const { error: notificationError } = await supabase
+            .from('notifications')
+            .insert({
+              title: 'Novo livro disponível: ' + form.title.trim(),
+              message: form.author.trim() + ' acaba de chegar ao catálogo do BOOK PRIME. Confira agora!',
+              type: 'book',
+              link: '/livro/' + newBookId,
+              recipient_user_id: null,
+              created_by: authData.user.id
+            })
+
+          if (notificationError) throw notificationError
+        } catch (notificationError) {
+          console.error('Livro salvo, mas a notificação automática falhou:', notificationError)
+          notificationWarning = ' O livro foi cadastrado, mas não foi possível enviar a notificação automática.'
+        }
+      }
+
       onNotice(
-        editing
+        (editing
           ? 'Livro atualizado com sucesso no Supabase!'
-          : 'Livro cadastrado com sucesso no Supabase!'
+          : 'Livro cadastrado com sucesso no Supabase!') + notificationWarning
       )
 
       navigate('/livros')
