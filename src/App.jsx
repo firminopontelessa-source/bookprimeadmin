@@ -1641,6 +1641,7 @@ function UsersPage({ supportersOnly = false }) {
   const [reader, setReader] = useState(null)
   const [vipSubscription, setVipSubscription] = useState(null)
   const [subscriptionHistory, setSubscriptionHistory] = useState([])
+  const [expandedSubscriptionId, setExpandedSubscriptionId] = useState(null)
   const [loadingReaders, setLoadingReaders] = useState(true)
   const [searching, setSearching] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -1714,10 +1715,11 @@ function UsersPage({ supportersOnly = false }) {
     setReader(null)
     setVipSubscription(null)
     setSubscriptionHistory([])
+    setExpandedSubscriptionId(null)
 
     const { data, error: vipError } = await supabase
       .from('vip_subscriptions')
-      .select('id, plan_name, status, started_at, expires_at, created_at, payment_provider, billing_type')
+      .select('id, plan_name, status, started_at, expires_at, created_at, updated_at, payment_provider, billing_type, cakto_order_id, cakto_subscription_id, cakto_product_id, cakto_offer_id')
       .eq('user_id', profile.id)
       .order('created_at', { ascending: false })
       .limit(50)
@@ -2051,7 +2053,7 @@ function UsersPage({ supportersOnly = false }) {
             <div className="table-wrap">
               <table className="library-table reader-table">
                 <thead>
-                  <tr><th>PLANO</th><th>ORIGEM</th><th>STATUS</th><th>ATIVAÇÃO</th><th>VALIDADE</th><th>REGISTRADO EM</th></tr>
+                  <tr><th>PLANO</th><th>ORIGEM</th><th>STATUS</th><th>ATIVAÇÃO</th><th>VALIDADE</th><th>REGISTRADO EM</th><th>DETALHES</th></tr>
                 </thead>
                 <tbody>
                   {subscriptionHistory.map(item => {
@@ -2059,15 +2061,36 @@ function UsersPage({ supportersOnly = false }) {
                     const labels = { monthly: 'Leitor — Mensal', annual: 'Duque/Duquesa — Anual', lifetime: 'Deus/Deusa — Vitalício', other: item.plan_name || 'VIP' }
                     const statusLabels = { active: 'Ativo', pending: 'Pendente', cancelled: 'Cancelado', expired: 'Expirado' }
                     const source = sourceKey(item)
+                    const expanded = expandedSubscriptionId === item.id
                     return (
-                      <tr key={item.id}>
-                        <td>{labels[key]}</td>
-                        <td>{source === 'manual' ? 'Manual' : 'Cakto'}</td>
-                        <td><span className={item.status === 'active' ? 'support-status support-status-new' : 'support-status support-status-in_progress'}>{statusLabels[item.status] || item.status}</span></td>
-                        <td>{item.started_at ? new Date(item.started_at).toLocaleDateString('pt-BR') : '—'}</td>
-                        <td>{item.expires_at ? new Date(item.expires_at).toLocaleDateString('pt-BR') : (key === 'lifetime' ? 'Vitalício' : '—')}</td>
-                        <td>{item.created_at ? new Date(item.created_at).toLocaleDateString('pt-BR') : '—'}</td>
-                      </tr>
+                      <React.Fragment key={item.id}>
+                        <tr>
+                          <td>{labels[key]}</td>
+                          <td>{source === 'manual' ? 'Manual' : 'Cakto'}</td>
+                          <td><span className={item.status === 'active' ? 'support-status support-status-new' : 'support-status support-status-in_progress'}>{statusLabels[item.status] || item.status}</span></td>
+                          <td>{item.started_at ? new Date(item.started_at).toLocaleDateString('pt-BR') : '—'}</td>
+                          <td>{item.expires_at ? new Date(item.expires_at).toLocaleDateString('pt-BR') : (key === 'lifetime' ? 'Vitalício' : '—')}</td>
+                          <td>{item.created_at ? new Date(item.created_at).toLocaleDateString('pt-BR') : '—'}</td>
+                          <td><button type="button" className="reader-manage-button" onClick={() => setExpandedSubscriptionId(expanded ? null : item.id)}>{expanded ? 'Fechar' : 'Ver detalhes'}</button></td>
+                        </tr>
+                        {expanded && (
+                          <tr>
+                            <td colSpan={7}>
+                              <div className="reader-subscription-details" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, padding: 16, background: 'rgba(49,136,255,.06)', borderRadius: 12 }}>
+                                <div><strong>Identificador do registro</strong><p>{item.id}</p></div>
+                                <div><strong>Provedor</strong><p>{item.payment_provider || (source === 'manual' ? 'manual' : 'Cakto')}</p></div>
+                                <div><strong>Tipo de cobrança</strong><p>{item.billing_type || '—'}</p></div>
+                                <div><strong>ID do pedido Cakto</strong><p>{item.cakto_order_id || '—'}</p></div>
+                                <div><strong>ID da assinatura Cakto</strong><p>{item.cakto_subscription_id || '—'}</p></div>
+                                <div><strong>ID do produto Cakto</strong><p>{item.cakto_product_id || '—'}</p></div>
+                                <div><strong>ID da oferta Cakto</strong><p>{item.cakto_offer_id || '—'}</p></div>
+                                <div><strong>Última atualização</strong><p>{item.updated_at ? new Date(item.updated_at).toLocaleString('pt-BR') : '—'}</p></div>
+                              </div>
+                              {item.status === 'cancelled' && <p style={{ padding: '8px 16px 0', color: 'var(--text-muted, #9aa4b2)', fontSize: 12 }}>O banco não possui uma data de cancelamento separada; a última atualização é exibida apenas como referência.</p>}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     )
                   })}
                 </tbody>
