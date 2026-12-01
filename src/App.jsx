@@ -116,16 +116,16 @@ const activity = [
 function mapBookFromDatabase(book) {
   return {
     id: book.id,
-    title: book.title,
-    author: book.author,
-    category: book.genre || '',
-    description: book.synopsis || '',
+    title: book.title || '',
+    author: book.author || '',
+    category: book.category || book.genre || '',
+    description: book.description || book.synopsis || '',
     accessLevel: book.access_level || 'public',
-    status: book.status === 'published' ? 'Publicado' : 'Processando',
+    status: ['published', 'Publicado'].includes(book.status) ? 'Publicado' : 'Processando',
     cover_url: book.cover_url,
     file_url: book.file_url,
     reads: '—',
-    initials: book.title
+    initials: (book.title || 'BK')
       .split(' ')
       .slice(0, 2)
       .map(word => word[0])
@@ -891,6 +891,8 @@ function Dashboard({ onNotice }) {
 function BooksPage({ query, categories, onNotice }) {
   const [status, setStatus] = useState('Todos')
   const [category, setCategory] = useState('Todas')
+  const [accessFilter, setAccessFilter] = useState('Todos')
+  const [sortBy, setSortBy] = useState('recent')
   const [books, setBooks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -945,11 +947,19 @@ function BooksPage({ query, categories, onNotice }) {
     loadBooks()
   }, [])
 
-  const filtered = useMemo(() => books.filter(book =>
-    `${book.title} ${book.author}`.toLowerCase().includes(query.toLowerCase()) &&
-    (status === 'Todos' || book.status === status) &&
-    (category === 'Todas' || book.category === category)
-  ), [books, query, status, category])
+  const filtered = useMemo(() => {
+    const result = books.filter(book =>
+      `${book.title} ${book.author}`.toLowerCase().includes(query.toLowerCase()) &&
+      (status === 'Todos' || book.status === status) &&
+      (category === 'Todas' || book.category === category) &&
+      (accessFilter === 'Todos' || (accessFilter === 'Público' ? book.accessLevel === 'public' : book.accessLevel !== 'public'))
+    )
+    return result.sort((a, b) => {
+      if (sortBy === 'title') return a.title.localeCompare(b.title, 'pt-BR')
+      if (sortBy === 'author') return a.author.localeCompare(b.author, 'pt-BR')
+      return new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    })
+  }, [books, query, status, category, accessFilter, sortBy])
 
   const remove = async (id) => {
     const { error } = await supabase
@@ -992,6 +1002,14 @@ function BooksPage({ query, categories, onNotice }) {
           <span>Em processamento</span>
           <strong>{books.filter(book => book.status === 'Processando').length}</strong>
         </div>
+        <div>
+          <span>Acesso público</span>
+          <strong>{books.filter(book => book.accessLevel === 'public').length}</strong>
+        </div>
+        <div>
+          <span>Acesso VIP</span>
+          <strong>{books.filter(book => book.accessLevel !== 'public').length}</strong>
+        </div>
       </div>
 
       <section className="panel library-panel">
@@ -1004,19 +1022,35 @@ function BooksPage({ query, categories, onNotice }) {
           <div className="filters">
             <label className="filter-select">
               <Filter size={14} />
-              <select value={category} onChange={e => setCategory(e.target.value)}>
-                <option value="Todas">Todas</option>
+              <select value={category} onChange={e => setCategory(e.target.value)} aria-label="Filtrar por categoria">
+                <option value="Todas">Todas as categorias</option>
                 {categories.map(item => (
                   <option key={item} value={item}>{item}</option>
                 ))}
               </select>
             </label>
 
-            <select className="status-select" value={status} onChange={e => setStatus(e.target.value)}>
+            <select className="status-select" value={status} onChange={e => setStatus(e.target.value)} aria-label="Filtrar por status">
               <option>Todos</option>
               <option>Publicado</option>
               <option>Processando</option>
             </select>
+
+            <select className="status-select" value={accessFilter} onChange={e => setAccessFilter(e.target.value)} aria-label="Filtrar por acesso">
+              <option value="Todos">Todos os acessos</option>
+              <option value="Público">Público</option>
+              <option value="VIP">VIP</option>
+            </select>
+
+            <select className="status-select" value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Ordenar livros">
+              <option value="recent">Mais recentes</option>
+              <option value="title">Título A–Z</option>
+              <option value="author">Autor A–Z</option>
+            </select>
+
+            <button type="button" className="outline-button" onClick={loadBooks} disabled={loading}>
+              <Activity size={14} /> Atualizar
+            </button>
           </div>
         </div>
 
