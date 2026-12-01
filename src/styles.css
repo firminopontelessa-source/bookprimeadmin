@@ -2621,3 +2621,128 @@ tbody tr:hover {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Dashboard: indicadores reais e atividade semanal */
+.welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.welcome-actions button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.weekly-activity {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  min-height: 190px;
+  padding: 12px 8px 0;
+  border-bottom: 1px solid #253349;
+}
+
+.weekly-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  color: #788ba5;
+}
+
+.weekly-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  height: 135px;
+  padding: 0 3px;
+  border-bottom: 1px solid rgba(62, 81, 108, .28);
+  background: repeating-linear-gradient(to top, transparent 0, transparent 32px, rgba(62, 81, 108, .18) 33px, transparent 34px);
+}
+
+.weekly-bar {
+  width: min(22px, 38%);
+  min-height: 3px;
+  border-radius: 5px 5px 0 0;
+  transition: height .25s ease;
+}
+
+.books-bar {
+  background: linear-gradient(180deg, #55a2ff, #216bd0);
+}
+
+.readers-bar {
+  background: linear-gradient(180deg, #aa94ff, #7254d5);
+}
+
+.weekly-day small {
+  font-size: 9px;
+  text-transform: capitalize;
+}
+
+.weekly-day span {
+  color: #c8d7eb;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.chart-empty {
+  margin: 12px 0 0;
+  color: #788ba5;
+  font-size: 10px;
+}
+
+.activity-item[href] {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.activity-item[href] > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-item[href] > svg {
+  flex-shrink: 0;
+  color: #6f91b8;
+}
+
+.activity-item[href]:hover strong {
+  color: #69adff;
+}
+
+@media (max-width: 760px) {
+  .welcome-actions {
+    width: 100%;
+  }
+
+  .welcome-actions > * {
+    flex: 1;
+  }
+
+  .weekly-activity {
+    gap: 5px;
+    min-height: 165px;
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .weekly-bars {
+    height: 115px;
+    gap: 3px;
+  }
+
+  .weekly-bar {
+    width: 42%;
+  }
+}
